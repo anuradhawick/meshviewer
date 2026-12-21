@@ -1,0 +1,48 @@
+// Mesh Viewer — a simple multi-tab viewer for common mesh formats (OBJ, STL, PLY).
+
+import { mount, Text, View } from "nsh";
+import { Sidebar, StatusBar, TopBar, Viewport } from "./src/ui";
+import { activeDoc, dragging, initTheme, openDropped } from "./src/state";
+import { MESH_EXTENSIONS } from "./src/mesh";
+
+function App() {
+  initTheme();
+
+  return (
+    <View
+      class="flex-1 bg-background"
+      testID="dropzone"
+      style={{ flexDirection: "column" }}
+      onFileDrop={openDropped}
+      onFileDragEnter={() => dragging.set(true)}
+      onFileDragLeave={() => dragging.set(false)}
+    >
+      <TopBar />
+      <If when={activeDoc()} else={<EmptyState />}>
+        {() => (
+          <View class="flex-1 flex-row">
+            <Viewport doc={requireDoc} />
+            <Sidebar doc={requireDoc} />
+          </View>
+        )}
+      </If>
+      <StatusBar />
+    </View>
+  );
+}
+
+/** The active document, for components that only render while one exists. */
+function requireDoc() {
+  return activeDoc()!;
+}
+
+function EmptyState() {
+  return (
+    <View class="flex-1 items-center justify-center gap-2 p-6">
+      <Text class="text-lg text-foreground">Drop a mesh file here to open it</Text>
+      <Text class="text-sm text-muted-foreground">Supported: {MESH_EXTENSIONS.join(", ").toUpperCase()} — or use “Open…” above</Text>
+    </View>
+  );
+}
+
+mount(App);

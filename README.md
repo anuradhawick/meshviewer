@@ -1,0 +1,58 @@
+# Mesh Viewer
+
+A simple, native viewer for common mesh formats, built with [Native Shell (nsh.dev)](https://nsh.dev) — TSX UI, native
+GTK 4 window on Linux.
+
+## Features
+
+- **Tabs** across the top — one per open mesh, `×` closes a tab. Dropping a file that is already open switches to its tab.
+- **Drag & drop** mesh files onto the window, or use **Open…** (system file picker).
+- **Lighting**: flat, Lambert, two-sided.
+- **Colouring**: solid, by face normal, or vertex colours (PLY).
+- **Display**: solid, wireframe, or solid + wire; backface culling toggle.
+- **Scene**: RGB axis lines (X red, Y green, Z blue) and a grey shaded XY plane, each toggleable.
+- **Mesh operations**: per-axis scale, move and rotate (degrees, X→Y→Z order), with reset.
+- **Orientation cube** with an axis triad in the top-right — click it to reset the view.
+- **Orbit** by dragging the viewport, **zoom** with the mouse wheel.
+- **Light/dark mode**, remembered between runs.
+- Formats: **OBJ** (geometry; `mtl` materials not yet), **STL** (binary and ASCII), **PLY** (ascii, binary LE/BE; normals and colours).
+
+## Run
+
+```sh
+nsh run .
+```
+
+The Linux runtime needs GTK 4.14+ (Ubuntu 24.04+, Debian 13+, Fedora 40+). Install the nsh CLI with
+`curl -fsSL https://nsh.dev/install.sh | sh`.
+
+## Test
+
+```sh
+nsh test                      # headless: parsers + the drop-to-tab flow
+DISPLAY=:99 nsh test shot.test.tsx --target linux   # visual check, writes shot-*.png
+```
+
+`fixtures/` holds sample meshes; `src/testFixtures.ts` embeds them as base64 for the headless tests.
+
+## Layout
+
+| File | What it is |
+| --- | --- |
+| `App.tsx` | Window layout: top bar, viewport + sidebar, empty state, drop handling |
+| `src/mesh.ts` | Mesh model and the OBJ / STL / PLY parsers, transforms, normals — pure, no UI |
+| `src/render.ts` | Software renderer: orbit camera, perspective, painter's sort, shading, wireframe, axes, XY plane, orientation cube |
+| `src/state.ts` | Signals: open documents (tabs), active tab, theme, palette |
+| `src/ui.tsx` | UI components: tab bar, viewport, side panel, controls |
+| `src/testFixtures.ts` | Generated base64 fixtures for tests |
+
+## Notes
+
+- The renderer is a small software rasteriser on the nsh `<Canvas>` (Canvas 2D API): triangles are projected, depth-sorted
+  and filled. It handles typical meshes comfortably; very large scans (millions of triangles) would need a backend change.
+- Dropped files are read through `fs/promises.readFile` — the runtime grants the dropped paths for the run, so the app
+  needs no `capabilities` block (an app without one may do everything; see nsh.dev/docs/sandbox-and-capabilities).
+
+## Ideas for v2
+
+- GLTF/GLB, OFF and 3MF import; OBJ `mtl` materials; right-drag pan; split view; screenshot export.
