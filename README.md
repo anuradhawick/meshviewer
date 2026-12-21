@@ -56,7 +56,7 @@ DISPLAY=:99 nsh test shot.test.tsx --target linux   # visual check, writes shot-
   verified end-to-end on GTK with `tools/xdnd_drop.py` (an X11 XDND source emulator). Dragging a file link out of a web
   browser (e.g. Chrome) offers `text/x-moz-url`; nsh 0.10.1 decodes that format but routes the URL through
   `web_link()`, which accepts only http(s), so `file://` URLs are silently discarded — use **Open…** for
-  browser-sourced files (upstream issue drafted in `tools/upstream-issue-nsh-x-moz-url.md`).
+  browser-sourced files — filed upstream as [longbridge/nsh#7185](https://github.com/longbridge/nsh/issues/7185).
 - **Duplicate opens**: opening the same file again switches to its existing tab — drag & drop matches by path, the
   native picker by name+size (it exposes no absolute path).
 - **Narrow windows**: the tab strip shrinks tabs to ellipsised labels and clips beyond the available width; widen the
