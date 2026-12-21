@@ -4,6 +4,14 @@ import { type App, open, test } from "nsh/test";
 const APP = "App.tsx";
 const SHOTS = "shots-probe";
 
+async function snap(app: App, name: string): Promise<void> {
+  try {
+    await app.screenshot(name);
+  } catch {
+    // Headless runs draw no window; the steps themselves still execute.
+  }
+}
+
 test("probe tab switching and colouring chip", async () => {
   const app = await open(APP, { platform: "linux", width: 1200, height: 760 });
   await app.wait(300);
@@ -34,14 +42,16 @@ test("probe tab switching and colouring chip", async () => {
   if (hasVC) {
     await app.press("Vertex colours");
     await app.wait(300);
-    await app.screenshot(`${SHOTS}/ply-vertex.png`);
+    await snap(app, `${SHOTS}/ply-vertex.png`);
     await app.press("By normal");
     await app.wait(300);
-    await app.screenshot(`${SHOTS}/ply-bynormal.png`);
+    await snap(app, `${SHOTS}/ply-bynormal.png`);
   }
 
   // tab labels overlapping at narrow width? (round-1 bug: 6 tabs @ 620px)
-  await app.press("Dark mode");
+  // The theme toggle is an icon button: press it by its stable testID (its
+  // label names the mode it switches to, so it changes with the scheme).
+  await app.press("id:theme-toggle");
   await app.wait(300);
-  await app.screenshot(`${SHOTS}/dark-5tabs.png`);
+  await snap(app, `${SHOTS}/dark-5tabs.png`);
 });

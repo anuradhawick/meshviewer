@@ -19,7 +19,11 @@ test("captures the viewer", async () => {
   await app.wait(200);
   await snap(app, "shot-cube.png");
 
-  await app.press("Dark mode");
+  // The theme toggle is an icon button: press it by its stable testID (its
+  // label names the mode it switches to, so it changes with the scheme).
+  const toggleTheme = () => app.press("id:theme-toggle");
+
+  await toggleTheme();
   await app.wait(200);
   await snap(app, "shot-dark.png");
 
@@ -27,7 +31,7 @@ test("captures the viewer", async () => {
   await app.wait(200);
   await snap(app, "shot-wire.png");
 
-  await app.press("Light mode");
+  await toggleTheme();
   await app.dropFiles("id:dropzone", ["file:///tmp/meshfix/colors.ply"]);
   await app.wait(200);
   await app.press("Vertex colours");

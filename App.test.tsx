@@ -1,5 +1,7 @@
 import { expect, open, test } from "nsh/test";
+import { MeshNative } from "mesh-native";
 import { parseMesh } from "./src/mesh";
+import { payloadToMesh } from "./src/io";
 import { FIXTURES } from "./src/testFixtures";
 
 // Parser unit tests, no UI involved.
@@ -45,6 +47,27 @@ test("parses the OFF cube fixture", async () => {
   expect(mesh.indices!.length / 3).toBe(12);
 });
 
+// The native mesh-native parsers (the desktop's primary path) produce the same
+// geometry as the TypeScript ones: same buffer shapes, same position values.
+// Called through MeshNative directly (not parseMeshBytes, whose TS fallback
+// would mask a broken native path).
+test("native parsers agree with the TypeScript parsers", async () => {
+  for (const name of ["cube.obj", "cube.stl", "colors.ply", "colored_bin.ply", "cube.glb", "cube.off"]) {
+    const bytes = FIXTURES[name];
+    const js = parseMesh(name, bytes);
+    const native = payloadToMesh(name, await MeshNative.parse(name, bytes));
+    expect(native.positions.length).toBe(js.positions.length);
+    expect(native.indices?.length ?? 0).toBe(js.indices?.length ?? 0);
+    expect(native.normals?.length ?? 0).toBe(js.normals?.length ?? 0);
+    expect(native.colors?.length ?? 0).toBe(js.colors?.length ?? 0);
+    for (let i = 0; i < js.positions.length; i++) {
+      if (native.positions[i] !== js.positions[i]) {
+        throw new Error(`${name}: position ${i} differs: native ${native.positions[i]} != ts ${js.positions[i]}`);
+      }
+    }
+  }
+});
+
 test("rejects an unsupported file", () => {
   expect(() => parseMesh("notes.txt", new TextEncoder().encode("hello"))).toThrow("Unsupported");
 });
@@ -52,7 +75,10 @@ test("rejects an unsupported file", () => {
 // Drag and drop opens tabs; dropping the same file again switches to its tab.
 test("opens a dropped mesh in a tab", async () => {
   const app = await open("./App.tsx", { platform: "linux" });
-  expect(app.texts()).toContain("Drop a mesh file here to open it");
+  // The home page is an empty tab: the invitation lives on the canvas, the
+  // text tree shows the blank document's stats.
+  expect(app.texts()).toContain("Empty");
+  expect(app.texts()).toContain("0 vertices · 0 triangles");
   await app.dropFiles("dropzone", [fixturePath("cube.obj")]);
   await app.waitUntil(() => app.texts().includes("cube.obj"), { timeout: 3000 });
   expect(app.texts()).toContain("cube.obj");

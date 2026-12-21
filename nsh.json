@@ -3,5 +3,16 @@
   "id": "dev.rakazo.meshviewer",
   "version": "0.1.0",
   "build": 1,
-  "nsh": ">=0.10"
+  "nsh": ">=0.10",
+  "theme": "./theme.json",
+  "window": {
+    "title": "Mesh Viewer",
+    "defaultSize": { "width": 1100, "height": 720 },
+    "minSize": { "width": 560, "height": 420 }
+  },
+  "dependencies": {
+    "mesh-native": {
+      "path": "ext/mesh-native"
+    }
+  }
 }

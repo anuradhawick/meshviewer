@@ -8,6 +8,10 @@ test("narrow window tab strip", async () => {
     "file:///tmp/meshfix/cube.glb","file:///tmp/meshfix/cube.off",
   ]);
   await app.wait(600);
-  await app.screenshot("shots-probe/narrow-5tabs.png");
+  try {
+    await app.screenshot("shots-probe/narrow-5tabs.png");
+  } catch {
+    // Headless runs draw no window; the steps themselves still execute.
+  }
   console.log("texts:", JSON.stringify(app.texts().slice(0, 12)));
 });

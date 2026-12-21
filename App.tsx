@@ -2,11 +2,14 @@
 
 import { mount, Text, View } from "nsh";
 import { Sidebar, StatusBar, TopBar, Viewport } from "./src/ui";
-import { activeDoc, dragging, initTheme, openDropped } from "./src/state";
+import { activeDoc, docs, dragging, initTheme, newEmptyDoc, openDropped } from "./src/state";
 import { MESH_EXTENSIONS } from "./src/mesh";
 
 function App() {
   initTheme();
+  // The home page is an empty tab: a drop target and a clean starting point.
+  // It is created once per mount, before the first draw.
+  if (docs().length === 0) newEmptyDoc();
 
   return (
     <View

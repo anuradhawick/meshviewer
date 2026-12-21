@@ -1,0 +1,15 @@
+[package]
+name = "mesh-native"
+version = "0.1.0"
+edition = "2024"
+description = "Native file IO and mesh parsing (OBJ, STL, PLY, glTF, OFF) for the Mesh Viewer app"
+keywords = ["nshm"]
+license = "GPL-3.0-only"
+
+[dependencies]
+nsh-core = "0.10"
+base64 = "0.22"
+serde_json = "1"
+
+[lib]
+crate-type = ["lib"]

@@ -1,30 +1,35 @@
 // UI components: tab bar, 3D viewport, side panel and small controls.
 
-import { type CanvasRenderingContext2D, Canvas, Text, View, colorScheme } from "nsh";
-import { NumberInput, Switch, Tab, Tabs } from "nsh/base";
+import { type CanvasRenderingContext2D, Canvas, Image, type ImageAsset, Text, View, colorScheme } from "nsh";
+import { NumberInput, Switch, Tab, Tabs, Tooltip } from "nsh/base";
+import addIcon from "./icons/add.svg";
+import darkIcon from "./icons/dark_mode.svg";
+import folderIcon from "./icons/folder_open.svg";
+import lightIcon from "./icons/light_mode.svg";
 import {
-  type Camera,
   type ColourMode,
   type DisplayMode,
   type Lighting,
   type ViewFlags,
-  DEFAULT_CAMERA,
   renderScene,
   renderGizmo,
 } from "./render";
-import { type Mesh, type Transform, type V3, DEFAULT_TRANSFORM } from "./mesh";
+import { type Mesh } from "./mesh";
+import { type Transform, type V3, DEFAULT_TRANSFORM } from "./geometry";
+import { type Camera, DEFAULT_CAMERA } from "./camera";
 import {
   type TabDoc,
   activeDoc,
   activeId,
   closeDoc,
   docs,
+  newEmptyDoc,
   openPicked,
-  palette,
   selectDoc,
   statusMsg,
   toggleTheme,
 } from "./state";
+import { btnLook, chipLook, iconBtnLook, palette, rowLook, switchLook, tabLook, tooltipLook } from "./palette";
 
 // ---------------------------------------------------------------- small controls
 
@@ -43,7 +48,7 @@ export function Segmented<T extends string>(props: {
           <View
             role="button"
             onPress={() => props.onChange(opt)}
-            class={on ? "rounded-(--radius) bg-primary px-2 py-1" : "rounded-(--radius) px-2 py-1 hover:bg-foreground/10"}
+            class={chipLook(on)}
           >
             <Text class={on ? "text-xs text-primary-foreground" : "text-xs text-foreground"}>
               {props.labels?.[opt] ?? opt}
@@ -57,15 +62,16 @@ export function Segmented<T extends string>(props: {
 
 /** A labelled on/off switch row. */
 export function ToggleRow(props: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  const look = switchLook();
   return (
-    <View class="flex-row items-center justify-between py-0.5">
+    <View class={rowLook()}>
       <Text class="text-sm text-foreground">{props.label}</Text>
       <Switch
         checked={props.checked}
         onChange={(e) => props.onChange(e.checked)}
         accessibilityLabel={props.label}
-        trackClass={`w-10 h-5 rounded-full ${props.checked ? "bg-primary" : "bg-foreground/25"}`}
-        thumbClass="w-4 h-4 rounded-full bg-background"
+        trackClass={look.trackClass}
+        thumbClass={look.thumbClass}
       />
     </View>
   );
@@ -113,8 +119,29 @@ function Section(props: { title: string }) {
 /** A small text button. */
 export function Btn(props: { label: string; onPress: () => void }) {
   return (
-    <View role="button" onPress={props.onPress} class="rounded-(--radius) border border-foreground/20 px-3 py-1 hover:bg-foreground/10">
+    <View role="button" onPress={props.onPress} class={btnLook()}>
       <Text class="text-sm text-foreground">{props.label}</Text>
+    </View>
+  );
+}
+
+/** A square icon button: the icon tinted with the theme's foreground; its label is the tooltip and the screen-reader name. */
+export function IconButton(props: { label: string; icon: ImageAsset; onPress: () => void; testID?: string }) {
+  const tip = tooltipLook();
+  return (
+    <View
+      role="button"
+      onPress={props.onPress}
+      class={iconBtnLook()}
+      testID={props.testID}
+      tooltip={
+        <Tooltip class={tip.bubble}>
+          <Text class={tip.label}>{props.label}</Text>
+        </Tooltip>
+      }
+      accessibilityLabel={props.label}
+    >
+      <Image src={props.icon} style={{ width: 18, height: 18, tintColor: palette().text }} />
     </View>
   );
 }
@@ -122,9 +149,16 @@ export function Btn(props: { label: string; onPress: () => void }) {
 // ---------------------------------------------------------------- viewport
 
 export function Viewport(props: { doc: () => TabDoc }) {
+  // Drag state: the last pointer position, and whether this drag pans (Shift or
+  // Alt held at press — the mode is latched for the whole drag, so pressing an
+  // extra key mid-drag doesn't flip it).
   let last: { x: number; y: number } | null = null;
+  let panning = false;
+  // The viewport's size, tracked from the canvas draw: the zoom-to-cursor maths
+  // needs it, and the wheel event carries the cursor position but not the box.
+  let size = { width: 1, height: 1 };
 
-  const orbit = (e: { locationX: number; locationY: number }) => {
+  const drag = (e: { locationX: number; locationY: number }) => {
     if (!last) {
       last = { x: e.locationX, y: e.locationY };
       return;
@@ -132,6 +166,13 @@ export function Viewport(props: { doc: () => TabDoc }) {
     const dx = e.locationX - last.x;
     const dy = e.locationY - last.y;
     last = { x: e.locationX, y: e.locationY };
+    if (panning) {
+      // Pan follows the pointer: the model moves with the drag, screen-locked.
+      props.doc().camera.update((c) => ({ ...c, panX: c.panX + dx, panY: c.panY + dy }));
+      return;
+    }
+    // Orbit: yaw spins the turntable, pitch lifts the camera's elevation above
+    // the horizon (Z is up, so the XY plane is the build plate).
     props.doc().camera.update((c) => ({
       ...c,
       yaw: c.yaw + dx * 0.01,
@@ -139,18 +180,33 @@ export function Viewport(props: { doc: () => TabDoc }) {
     }));
   };
 
-  const zoom = (e: { delta: { y: number }; deltaMode: string }) => {
+  // Wheel zoom stays under the pointer: the point at the cursor keeps its
+  // screen position while the scale changes — panX' = panX + (m - centre)(1 - r).
+  const zoomAt = (e: { delta: { y: number }; deltaMode: string; position?: { x: number; y: number } }) => {
     const dy = e.deltaMode === "lines" ? e.delta.y * 16 : e.delta.y;
-    props.doc().camera.update((c) => ({ ...c, zoom: Math.max(0.05, Math.min(100, c.zoom * Math.exp(-dy * 0.0015))) }));
+    const mx = e.position?.x ?? size.width / 2;
+    const my = e.position?.y ?? size.height / 2;
+    props.doc().camera.update((c) => {
+      const zoom = Math.max(0.05, Math.min(100, c.zoom * Math.exp(-dy * 0.0015)));
+      const ratio = zoom / c.zoom;
+      if (ratio === 1) return c;
+      return {
+        ...c,
+        zoom,
+        panX: c.panX + (mx - size.width / 2 - c.panX) * (1 - ratio),
+        panY: c.panY + (my - size.height / 2 - c.panY) * (1 - ratio),
+      };
+    });
   };
 
-  const draw = (cx: CanvasRenderingContext2D, size: { width: number; height: number }) => {
+  const draw = (cx: CanvasRenderingContext2D, s: { width: number; height: number }) => {
+    size = s;
     const doc = activeDoc();
-    if (doc) renderScene(cx, size.width, size.height, doc.mesh, doc.transform(), doc.camera(), doc.flags(), palette());
+    if (doc) renderScene(cx, s.width, s.height, doc.mesh, doc.transform(), doc.camera(), doc.flags(), palette());
   };
 
-  const drawGizmo = (cx: CanvasRenderingContext2D, size: { width: number; height: number }) => {
-    renderGizmo(cx, size.width, size.height, props.doc().camera(), palette());
+  const drawGizmo = (cx: CanvasRenderingContext2D, s: { width: number; height: number }) => {
+    renderGizmo(cx, s.width, s.height, props.doc().camera(), palette());
   };
 
   return (
@@ -158,11 +214,14 @@ export function Viewport(props: { doc: () => TabDoc }) {
       class="flex-1"
       testID="viewport"
       onStartShouldSetResponder={() => true}
-      onResponderGrant={(e) => { last = { x: e.locationX, y: e.locationY }; }}
-      onResponderMove={orbit}
+      onResponderGrant={(e) => {
+        last = { x: e.locationX, y: e.locationY };
+        panning = !!(e.modifiers?.shift || e.modifiers?.alt);
+      }}
+      onResponderMove={drag}
       onResponderRelease={() => { last = null; }}
       onResponderTerminationRequest={() => false}
-      onWheel={zoom}
+      onWheel={zoomAt}
     >
       <Canvas draw={draw} style={{ flex: 1 }} />
       <View
@@ -268,9 +327,10 @@ export function TopBar() {
                   selected={doc.id === activeId()}
                   onPress={() => selectDoc(doc.id)}
                   accessibilityLabel={doc.name}
+                  class={tabLook(doc.id === activeId())}
                   style={{ flexShrink: 1, minWidth: 0 }}
                 >
-                  <View class="flex-row items-center gap-1 px-2 py-1" style={{ minWidth: 0, flexShrink: 1 }}>
+                  <View class="flex-row items-center gap-1 px-2 py-1" style={{ minWidth: 0, flexShrink: 1, maxWidth: 180 }}>
                     <Text class="text-sm text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis", flexShrink: 1, minWidth: 30 }}>{doc.name}</Text>
                   <View
                     role="button"
@@ -287,8 +347,14 @@ export function TopBar() {
           }}
         </Each>
       </Tabs>
-      <Btn label="Open…" onPress={() => void openPicked()} />
-      <Btn label={colorScheme() === "dark" ? "Light mode" : "Dark mode"} onPress={toggleTheme} />
+      <IconButton label="New empty tab" icon={addIcon} onPress={newEmptyDoc} />
+      <IconButton label="Open a mesh file" icon={folderIcon} onPress={() => void openPicked()} />
+      <IconButton
+        label={colorScheme() === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        icon={colorScheme() === "dark" ? lightIcon : darkIcon}
+        onPress={toggleTheme}
+        testID="theme-toggle"
+      />
     </View>
   );
 }

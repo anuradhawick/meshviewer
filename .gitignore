@@ -1,2 +1,6 @@
 .nsh/
 target/
+
+# Screenshots written by the visual probes on the desktop target
+shots*/
+shot-*.png

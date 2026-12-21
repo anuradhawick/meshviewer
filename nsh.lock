@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "mesh-native",
+      "version": "0.1.0",
+      "path": "ext/mesh-native",
+      "module": "mesh-native"
+    }
+  ]
+}
