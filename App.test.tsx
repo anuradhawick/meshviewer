@@ -32,6 +32,19 @@ test("parses the binary PLY with colours and normals", async () => {
   expect(mesh.indices!.length / 3).toBe(12);
 });
 
+test("parses the GLB cube fixture", async () => {
+  const mesh = parseMesh("cube.glb", FIXTURES["cube.glb"]);
+  expect(mesh.positions.length / 3).toBe(8);
+  expect(mesh.indices!.length / 3).toBe(12);
+  expect(mesh.normals!.length).toBe(24); // computed from faces
+});
+
+test("parses the OFF cube fixture", async () => {
+  const mesh = parseMesh("cube.off", FIXTURES["cube.off"]);
+  expect(mesh.positions.length / 3).toBe(8);
+  expect(mesh.indices!.length / 3).toBe(12);
+});
+
 test("rejects an unsupported file", () => {
   expect(() => parseMesh("notes.txt", new TextEncoder().encode("hello"))).toThrow("Unsupported");
 });

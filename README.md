@@ -15,7 +15,7 @@ GTK 4 window on Linux.
 - **Orientation cube** with an axis triad in the top-right — click it to reset the view.
 - **Orbit** by dragging the viewport, **zoom** with the mouse wheel.
 - **Light/dark mode**, remembered between runs.
-- Formats: **OBJ** (geometry; `mtl` materials not yet), **STL** (binary and ASCII), **PLY** (ascii, binary LE/BE; normals and colours).
+- Formats: **OBJ** (geometry; `mtl` materials not yet), **STL** (binary and ASCII), **PLY** (ascii, binary LE/BE; normals and colours), **GLB / glTF** (2.0, embedded buffers), **OFF** (incl. COFF face colours).
 
 ## Run
 
@@ -40,7 +40,7 @@ DISPLAY=:99 nsh test shot.test.tsx --target linux   # visual check, writes shot-
 | File | What it is |
 | --- | --- |
 | `App.tsx` | Window layout: top bar, viewport + sidebar, empty state, drop handling |
-| `src/mesh.ts` | Mesh model and the OBJ / STL / PLY parsers, transforms, normals — pure, no UI |
+| `src/mesh.ts` | Mesh model and the OBJ / STL / PLY / GLB / OFF parsers, transforms, normals — pure, no UI |
 | `src/render.ts` | Software renderer: orbit camera, perspective, painter's sort, shading, wireframe, axes, XY plane, orientation cube |
 | `src/state.ts` | Signals: open documents (tabs), active tab, theme, palette |
 | `src/ui.tsx` | UI components: tab bar, viewport, side panel, controls |
@@ -55,7 +55,7 @@ DISPLAY=:99 nsh test shot.test.tsx --target linux   # visual check, writes shot-
 
 ## Ideas for v2
 
-- GLTF/GLB, OFF and 3MF import; OBJ `mtl` materials; right-drag pan; split view; screenshot export.
+- 3MF import; glTF external `.bin` buffers; OBJ `mtl` materials; right-drag pan; split view; screenshot export.
 ## License
 
 GPL-3.0-only — see [LICENSE](LICENSE).

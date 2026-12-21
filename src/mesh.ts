@@ -1,4 +1,4 @@
-// Mesh data model and format parsers (OBJ, STL, PLY). Pure functions, no UI.
+// Mesh data model and format parsers (OBJ, STL, PLY, GLB/glTF, OFF). Pure functions, no UI.
 
 export type V3 = [number, number, number];
 
@@ -14,7 +14,7 @@ export interface Mesh {
   indices?: Uint32Array;
 }
 
-export const MESH_EXTENSIONS = ["obj", "stl", "ply"];
+export const MESH_EXTENSIONS = ["obj", "stl", "ply", "glb", "gltf", "off"];
 
 /** Parse mesh bytes by extension, sniffing content when the extension is missing. */
 export function parseMesh(name: string, bytes: Uint8Array): Mesh {
@@ -23,6 +23,8 @@ export function parseMesh(name: string, bytes: Uint8Array): Mesh {
   if (ext === "obj") mesh = parseObj(name, new TextDecoder().decode(bytes));
   else if (ext === "stl") mesh = parseStl(name, bytes);
   else if (ext === "ply") mesh = parsePly(name, bytes);
+  else if (ext === "glb" || ext === "gltf") mesh = parseGltf(name, bytes);
+  else if (ext === "off") mesh = parseOff(name, new TextDecoder().decode(bytes));
   else if (isBinaryStl(bytes)) mesh = parseStl(name, bytes);
   else throw new Error(`Unsupported file type: ${name}`);
   if (mesh.positions.length === 0) throw new Error(`No geometry found in ${name}`);
@@ -170,7 +172,7 @@ function parseObj(name: string, text: string): Mesh {
   const mesh: Mesh = { name, positions: new Float32Array(positions) };
   if (vnCount * 3 === positions.length && positions.length > 0) mesh.normals = new Float32Array(normals);
   if (indices.length > 0) mesh.indices = new Uint32Array(indices);
-  if (!mesh.normals && mesh.indices) mesh.normals = computeNormals(mesh.positions, mesh.indices);
+  if (indices.length > 0 && !mesh.normals) mesh.normals = computeNormals(mesh.positions, new Uint32Array(indices));
   return mesh;
 }
 
@@ -344,5 +346,158 @@ function parsePly(name: string, bytes: Uint8Array): Mesh {
   else if (indices.length > 0) mesh.normals = computeNormals(positions, new Uint32Array(indices));
   if (colors) mesh.colors = colors;
   if (indices.length > 0) mesh.indices = new Uint32Array(indices);
+  return mesh;
+}
+
+// ---------------------------------------------------------------- glTF 2.0 (GLB container, or .gltf with embedded buffers)
+
+/** Component type -> byte size and the divisor that de-normalises integers to 0..1. */
+const GLTF_COMPONENTS: Record<number, { size: number; max: number }> = {
+  5120: { size: 1, max: 127 },    // BYTE
+  5121: { size: 1, max: 255 },    // UNSIGNED_BYTE
+  5122: { size: 2, max: 32767 },  // SHORT
+  5123: { size: 2, max: 65535 },  // UNSIGNED_SHORT
+  5125: { size: 4, max: 0 },      // UNSIGNED_INT (indices only)
+  5126: { size: 4, max: 0 },      // FLOAT
+};
+const GLTF_TYPE_WIDTH: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+
+/** Read one scalar component of `componentType` from `view` at byte offset `o`. */
+function gltfScalar(view: DataView, o: number, componentType: number): number {
+  switch (componentType) {
+    case 5120: return view.getInt8(o);
+    case 5121: return view.getUint8(o);
+    case 5122: return view.getInt16(o, true);
+    case 5123: return view.getUint16(o, true);
+    case 5125: return view.getUint32(o, true);
+    default: return view.getFloat32(o, true); // 5126 FLOAT
+  }
+}
+
+/**
+ * Read a glTF accessor into a flat number array, expanding to `width` components per
+ * element. Integers are de-normalised when the accessor says so; the buffer view's
+ * byte stride is honoured, defaulting to tightly packed.
+ */
+function gltfReadAccessor(view: DataView, bufferViews: any[], acc: any, width: number): number[] {
+  const comp: { size: number; max: number } = GLTF_COMPONENTS[acc.componentType];
+  if (!comp) throw new Error(`Unknown glTF component type ${acc.componentType}`);
+  const bv = bufferViews[acc.bufferView];
+  if (!bv) throw new Error("glTF accessor references a missing buffer view");
+  const stride: number = bv.byteStride || comp.size * width;
+  const base = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+  const out: number[] = new Array(acc.count * width);
+  for (let i = 0; i < acc.count; i++) {
+    for (let c = 0; c < width; c++) {
+      let v = gltfScalar(view, base + i * stride + c * comp.size, acc.componentType);
+      if (acc.normalized === true && comp.max > 0) v = v / comp.max;
+      out[i * width + c] = v;
+    }
+  }
+  return out;
+}
+
+function parseGltf(name: string, bytes: Uint8Array): Mesh {
+  let json: any;
+  let bin: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
+  if (bytes.length >= 12 && bytes[0] === 0x67 && bytes[1] === 0x6c && bytes[2] === 0x54 && bytes[3] === 0x46) {
+    // GLB container: 12-byte header, then length-prefixed chunks (JSON then BIN).
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (view.getUint32(4, true) !== 2) throw new Error("Only glTF 2.0 (GLB) is supported");
+    let o = 12;
+    while (o + 8 <= bytes.length) {
+      const len = view.getUint32(o, true);
+      const type = view.getUint32(o + 4, true);
+      if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(bytes.subarray(o + 8, o + 8 + len))); // "JSON"
+      else if (type === 0x004e4942) bin = bytes.subarray(o + 8, o + 8 + len); // "BIN\0"
+      o += 8 + len + ((4 - (len % 4)) % 4); // chunks are 4-byte aligned
+    }
+  } else {
+    // Plain-text .gltf. Only embedded (data URI) buffers are supported in v1.
+    json = JSON.parse(new TextDecoder().decode(bytes));
+    const uri = json.buffers?.[0]?.uri;
+    if (typeof uri === "string" && uri.startsWith("data:")) bin = Uint8Array.from(atob(uri.slice(uri.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+    else if (typeof uri === "string") throw new Error("glTF external .bin files are not supported yet — save as GLB");
+  }
+  if (!json?.meshes?.length) throw new Error("glTF has no meshes");
+
+  const view = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
+  const positions: number[] = [];
+  const indices: number[] = [];
+  let normals: number[] | undefined;
+  let colors: number[] | undefined;
+  for (const mesh of json.meshes) {
+    for (const prim of mesh.primitives ?? []) {
+      if (prim.attributes?.POSITION === undefined) continue;
+      const pos = gltfReadAccessor(view, json.bufferViews ?? [], json.accessors[prim.attributes.POSITION], 3);
+      const base = positions.length / 3;
+      positions.push(...pos);
+      if (prim.indices !== undefined) {
+        for (const idx of gltfReadAccessor(view, json.bufferViews ?? [], json.accessors[prim.indices], 1)) indices.push(base + idx);
+      } else {
+        for (let v = 0; v < pos.length / 3; v++) indices.push(base + v); // triangle soup
+      }
+      const norm = prim.attributes.NORMAL !== undefined ? gltfReadAccessor(view, json.bufferViews ?? [], json.accessors[prim.attributes.NORMAL], 3) : undefined;
+      if (norm) normals = normals ? normals.concat(norm) : norm;
+      const col = prim.attributes.COLOR_0 !== undefined ? gltfReadAccessor(view, json.bufferViews ?? [], json.accessors[prim.attributes.COLOR_0], 4) : undefined;
+      if (col) colors = colors ? colors.concat(col) : col;
+    }
+  }
+  if (positions.length === 0) throw new Error("glTF has no position data");
+  // A colour accessor is vec4; keep the rgb triples the renderer expects.
+  const triIndices = new Uint32Array(indices);
+  const mesh: Mesh = { name, positions: new Float32Array(positions), indices: triIndices };
+  if (normals && normals.length === positions.length) mesh.normals = new Float32Array(normals);
+  else if (indices.length > 0) mesh.normals = computeNormals(mesh.positions, triIndices);
+  if (colors) mesh.colors = new Float32Array(colors.flatMap((_, i) => (i % 4 === 3 ? [] : [colors![i]])));
+  return mesh;
+}
+
+// ---------------------------------------------------------------- OFF (and COFF / NOFF)
+
+function parseOff(name: string, text: string): Mesh {
+  const lines = text.split("\n").map((l) => l.split("#")[0].trim()).filter((l) => l !== "");
+  if (lines.length === 0) throw new Error("OFF file is empty");
+  const sp0 = lines[0].split(/\s+/);
+  const magic = sp0[0].toUpperCase();
+  if (magic !== "OFF" && magic !== "COFF" && magic !== "NOFF") throw new Error(`Not an OFF file: ${name}`);
+  // Face colours (COFF) become per-vertex colours by splitting the corners.
+  const perFaceColors = magic === "COFF";
+  const positions: number[] = [];
+  const colors: number[] | undefined = perFaceColors ? [] : undefined;
+  const indices: number[] = [];
+  // The counts line ("vertices faces edges") may share the first line with the magic word.
+  let li = 0;
+  let counts = sp0.map(Number);
+  if (!(counts.length >= 2 && Number.isFinite(counts[1]))) {
+    counts = lines[1].split(/\s+/).map(Number);
+    li = 2;
+  } else li = 1;
+  const [nVertices, nFaces] = counts;
+  for (let v = 0; v < nVertices; v++) {
+    const sp = lines[li++].split(/\s+/);
+    positions.push(Number(sp[0]), Number(sp[1]), Number(sp[2]));
+  }
+  for (let f = 0; f < nFaces; f++) {
+    const sp = lines[li++]?.split(/\s+/).map(Number) ?? [];
+    const cornerCount = sp[0];
+    if (perFaceColors) {
+      // Face line: count r g b i0 i1 ... — expand the fan into coloured vertices.
+      const [r, g, b] = [sp[1] / 255, sp[2] / 255, sp[3] / 255];
+      const corners = sp.slice(4, 1 + cornerCount);
+      const base = positions.length / 3;
+      for (let i = 0; i + 1 < corners.length; i++) {
+        for (const ci of [corners[0], corners[i], corners[i + 1]]) positions.push(positions[ci * 3], positions[ci * 3 + 1], positions[ci * 3 + 2]);
+        colors!.push(r, g, b, r, g, b, r, g, b);
+        indices.push(base, base + 1, base + 2);
+      }
+    } else {
+      indices.push(...fanTriangles(sp.slice(1, 1 + cornerCount)));
+    }
+  }
+  const mesh: Mesh = { name, positions: new Float32Array(positions) };
+  if (colors) mesh.colors = new Float32Array(colors);
+  if (indices.length > 0) mesh.indices = new Uint32Array(indices);
+  if (indices.length > 0 && !mesh.normals) mesh.normals = computeNormals(mesh.positions, new Uint32Array(indices));
   return mesh;
 }
