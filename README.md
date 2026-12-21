@@ -53,7 +53,8 @@ DISPLAY=:99 nsh test shot.test.tsx --target linux   # visual check, writes shot-
 - Dropped files are read through `fs/promises.readFile` — the runtime grants the dropped paths for the run, so the app
   needs no `capabilities` block (an app without one may do everything; see nsh.dev/docs/sandbox-and-capabilities).
 - **Drag & drop on Linux**: file-manager drags (XDG sources offering `text/uri-list`) reach the app and open the file —
-  verified end-to-end on GTK with `tools/xdnd_drop.py` (an X11 XDND source emulator). Dragging a file link out of a web
+  verified end-to-end on GTK against real X11 XDND drag sources (the file-manager and Chromium message layouts).
+  Dragging a file link out of a web
   browser (e.g. Chrome) offers `text/x-moz-url`; nsh 0.10.1 decodes that format but routes the URL through
   `web_link()`, which accepts only http(s), so `file://` URLs are silently discarded — use **Open…** for
   browser-sourced files — filed upstream as [longbridge/nsh#7185](https://github.com/longbridge/nsh/issues/7185).
