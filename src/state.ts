@@ -18,25 +18,28 @@ export interface TabDoc {
 
 const docs = signal<TabDoc[]>([]);
 const activeId = signal<number | null>(null);
-const status = signal<string>("");
+const statusMsg = signal<string>("");
 const dragging = signal(false);
 
 let nextId = 1;
 
-export { docs, activeId, status, dragging };
+export { docs, activeId, statusMsg, dragging };
 
 export const activeDoc = computed(() => docs().find((d) => d.id === activeId()) ?? null);
 
 export function setStatus(msg: string): void {
-  status.set(msg);
-  if (msg !== "") setTimeout(() => status.set(""), 6000);
+  statusMsg.set(msg);
+  if (msg !== "") setTimeout(() => statusMsg.set(""), 6000);
 }
 
 /** Open mesh bytes as a new tab, or switch to the tab that already shows this file. */
 export function openMesh(name: string, bytes: Uint8Array, path: string | null): void {
   try {
     const mesh = parseMesh(name, bytes);
-    const existing = path ? docs().find((d) => d.path === path) : undefined;
+    // Dedupe: by path when known (drag-drop gives one); the native file picker
+    // exposes no absolute path (PickedFile has only name/type/size/bytes), so
+    // there we dedupe by name — keeps picker and drop consistent (switch-to-existing).
+    const existing = path ? docs().find((d) => d.path === path) : docs().find((d) => d.name === name);
     if (existing) {
       activeId.set(existing.id);
       setStatus(`${name} is already open — switched to its tab`);
@@ -70,7 +73,8 @@ export async function openDropped(e: { uris: string[] }): Promise<void> {
       openMesh(path.split("/").pop() ?? path, bytes, path);
     } catch (err) {
       const code = (err as { code?: string }).code;
-      setStatus(code === "ENOENT" ? `${path} no longer exists` : `Could not open ${path}: ${err instanceof Error ? err.message : String(err)}`);
+      const msg = code === "ENOENT" ? `${path} no longer exists` : `Could not open ${path}: ${err instanceof Error ? err.message : String(err)}`;
+      setStatus(msg);
     }
   }
 }

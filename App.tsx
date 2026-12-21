@@ -1,4 +1,4 @@
-// Mesh Viewer — a simple multi-tab viewer for common mesh formats (OBJ, STL, PLY).
+// Mesh Viewer — a simple multi-tab viewer for common mesh formats (OBJ, STL, PLY, GLB, OFF).
 
 import { mount, Text, View } from "nsh";
 import { Sidebar, StatusBar, TopBar, Viewport } from "./src/ui";
@@ -10,7 +10,7 @@ function App() {
 
   return (
     <View
-      class="flex-1 bg-background"
+      class={dragging() ? "flex-1 bg-foreground/10" : "flex-1 bg-background"}
       testID="dropzone"
       style={{ flexDirection: "column" }}
       onFileDrop={openDropped}

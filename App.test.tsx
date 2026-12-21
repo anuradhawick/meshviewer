@@ -62,6 +62,22 @@ test("opens a dropped mesh in a tab", async () => {
   expect(app.texts()).toContain("36 vertices · 12 triangles");
 });
 
+// StatusBar messages are reactive: they render when the status signal changes (bug fixed 2026-12-21 —
+// a body-const snapshot never updated because component bodies run once in Solid-model NSH).
+test("status bar shows an error for an unsupported file", async () => {
+  const app = await open("./App.tsx", { platform: "linux" });
+  await app.dropFiles("dropzone", [fixturePath("notes.txt")]);
+  await app.waitUntil(() => app.texts().some((t) => t.includes("Could not open notes.txt")), { timeout: 3000 });
+});
+
+test("status bar notices when an already-open file is dropped again", async () => {
+  const app = await open("./App.tsx", { platform: "linux" });
+  await app.dropFiles("dropzone", [fixturePath("cube.obj")]);
+  await app.waitUntil(() => app.texts().includes("cube.obj"), { timeout: 3000 });
+  await app.dropFiles("dropzone", [fixturePath("cube.obj")]);
+  await app.waitUntil(() => app.texts().some((t) => t.includes("already open")), { timeout: 3000 });
+});
+
 function fixturePath(name: string): string {
   return `file:///tmp/meshfix/${name}`;
 }

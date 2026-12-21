@@ -22,7 +22,7 @@ import {
   openPicked,
   palette,
   selectDoc,
-  status,
+  statusMsg,
   toggleTheme,
 } from "./state";
 
@@ -254,19 +254,30 @@ export function Sidebar(props: { doc: () => TabDoc }) {
 export function TopBar() {
   return (
     <View class="flex-row items-center gap-2 border-b border-foreground/10 px-2 py-1">
-      <Tabs class="flex-row flex-1" accessibilityLabel="Open meshes" orientation="horizontal">
+      <Tabs
+        class="flex-row flex-1"
+        style={{ overflow: "hidden", minWidth: 0, flexShrink: 1 }}
+        accessibilityLabel="Open meshes"
+        orientation="horizontal"
+      >
         <Each of={docs()} key={(item) => item.id}>
           {(item) => {
             const doc = item();
             return (
-              <Tab selected={doc.id === activeId()} onPress={() => selectDoc(doc.id)} accessibilityLabel={doc.name}>
-                <View class="flex-row items-center gap-1 px-2 py-1">
-                  <Text class="text-sm text-foreground">{doc.name}</Text>
+              <Tab
+                  selected={doc.id === activeId()}
+                  onPress={() => selectDoc(doc.id)}
+                  accessibilityLabel={doc.name}
+                  style={{ flexShrink: 1, minWidth: 0 }}
+                >
+                  <View class="flex-row items-center gap-1 px-2 py-1" style={{ minWidth: 0, flexShrink: 1 }}>
+                    <Text class="text-sm text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis", flexShrink: 1, minWidth: 30 }}>{doc.name}</Text>
                   <View
                     role="button"
                     onPress={() => closeDoc(doc.id)}
                     accessibilityLabel={`Close ${doc.name}`}
                     class="rounded-(--radius) px-1 hover:bg-foreground/10"
+                    style={{ flexShrink: 0 }}
                   >
                     <Text class="text-sm text-muted-foreground">×</Text>
                   </View>
@@ -285,12 +296,13 @@ export function TopBar() {
 // ---------------------------------------------------------------- status line
 
 export function StatusBar() {
-  const msg = status();
+  // statusMsg() must be read inside the JSX: a component body runs once, so a
+  // body-level const would snapshot the initial "" and never update. Read this
+  // way the message renders on both headless and the real GTK target (verified
+  // 2026-12-21). Note: setStatus auto-clears 6 s after the last message.
   return (
     <View class="border-t border-foreground/10 px-3 py-0.5" style={{ minHeight: 22 }}>
-      <If when={msg !== ""}>
-        <Text class="text-xs text-foreground">{msg}</Text>
-      </If>
+      <Text class="text-xs text-foreground">{statusMsg()}</Text>
     </View>
   );
 }
