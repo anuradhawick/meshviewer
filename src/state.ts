@@ -9,6 +9,7 @@ import { type Transform, DEFAULT_TRANSFORM } from "./mesh";
 export interface TabDoc {
   id: number;
   name: string;
+  size: number;
   path: string | null;
   mesh: Mesh;
   camera: Signal<Camera>;
@@ -38,8 +39,11 @@ export function openMesh(name: string, bytes: Uint8Array, path: string | null): 
     const mesh = parseMesh(name, bytes);
     // Dedupe: by path when known (drag-drop gives one); the native file picker
     // exposes no absolute path (PickedFile has only name/type/size/bytes), so
-    // there we dedupe by name — keeps picker and drop consistent (switch-to-existing).
-    const existing = path ? docs().find((d) => d.path === path) : docs().find((d) => d.name === name);
+    // there we match name+size (user decision 2026-12-21) — both paths switch
+    // to the existing tab instead of duplicating.
+    const existing = path
+      ? docs().find((d) => d.path === path)
+      : docs().find((d) => d.name === name && d.size === bytes.byteLength);
     if (existing) {
       activeId.set(existing.id);
       setStatus(`${name} is already open — switched to its tab`);
@@ -48,6 +52,7 @@ export function openMesh(name: string, bytes: Uint8Array, path: string | null): 
     const doc: TabDoc = {
       id: nextId++,
       name,
+      size: bytes.byteLength,
       path,
       mesh,
       camera: signal<Camera>({ ...DEFAULT_CAMERA }),
