@@ -56,3 +56,6 @@ DISPLAY=:99 nsh test shot.test.tsx --target linux   # visual check, writes shot-
 ## Ideas for v2
 
 - GLTF/GLB, OFF and 3MF import; OBJ `mtl` materials; right-drag pan; split view; screenshot export.
+## License
+
+GPL-3.0-only — see [LICENSE](LICENSE).
