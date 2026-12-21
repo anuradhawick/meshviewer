@@ -145,7 +145,7 @@ export const palette = computed<Palette>(() =>
     ? {
         bg: "#1c1c1e",
         face: "#8ab4f8",
-        wire: "#55555e",
+        wire: "#8f8f9e",
         plane: "rgba(150,150,150,0.18)",
         planeEdge: "rgba(150,150,150,0.5)",
         axisX: "#e5534b",

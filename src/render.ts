@@ -175,7 +175,12 @@ export function renderScene(
       sx: [px[a], px[b], px[c]],
       sy: [py[a], py[b], py[c]],
       fill: flags.display === "wire" ? "rgba(0,0,0,0)" : css(colour),
-      stroke: flags.display === "solid" ? undefined : css([wireBase[0] * bright, wireBase[1] * bright, wireBase[2] * bright]),
+      stroke: flags.display === "solid" ? undefined : (() => {
+        // Floor the wire brightness so lines stay visible on the dark background
+        // even when Lambert lighting darkens back-facing edges.
+        const wb = Math.max(bright, 0.5);
+        return css([wireBase[0] * wb, wireBase[1] * wb, wireBase[2] * wb]);
+      })(),
     });
   };
 
