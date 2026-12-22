@@ -4,6 +4,14 @@
   "version": "0.1.0",
   "build": 1,
   "nsh": ">=0.10",
+  "icon": "assets/icon.png",
+  "fileTypes": [
+    { "name": "STL", "extensions": ["stl"], "mimeTypes": ["model/stl"] },
+    { "name": "OBJ", "extensions": ["obj"], "mimeTypes": ["model/obj"] },
+    { "name": "PLY", "extensions": ["ply"], "mimeTypes": ["model/ply"] },
+    { "name": "glTF", "extensions": ["glb", "gltf"], "mimeTypes": ["model/gltf-binary", "model/gltf+json"] },
+    { "name": "OFF", "extensions": ["off"], "mimeTypes": ["model/off"] }
+  ],
   "theme": "./theme.json",
   "window": {
     "title": "Mesh Viewer",
