@@ -7,10 +7,10 @@ import { Sidebar } from "./src/components/Sidebar";
 import { StatusBar } from "./src/components/StatusBar";
 import { TopBar } from "./src/components/TopBar";
 import { Viewport } from "./src/components/Viewport";
-import { activeDoc, addDroppedToActive, docs, initTheme, newEmptyDoc } from "./src/state";
+import { activeDoc, addDroppedToActive, docs, initPreferences, newEmptyDoc } from "./src/state";
 
 function App() {
-  initTheme();
+  void initPreferences();
   // The home page is an empty tab: a drop target and a clean starting point.
   // It is created once per mount, before the first draw.
   if (docs().length === 0) newEmptyDoc();

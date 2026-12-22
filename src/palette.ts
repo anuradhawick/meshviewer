@@ -123,3 +123,11 @@ export function tabDropLook(active: boolean): { frame: string; glow: BoxShadowLa
     }],
   };
 }
+
+
+export function recentMenuLook(): { popup: string; row: string } {
+  return {
+    popup: "rounded-(--radius) bg-popover border border-border shadow-lg p-1",
+    row: "flex-col items-stretch gap-0.5 rounded-(--radius-control) px-3 py-2 hover:bg-foreground/10 focus:bg-foreground/10",
+  };
+}

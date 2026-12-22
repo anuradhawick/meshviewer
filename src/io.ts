@@ -3,6 +3,7 @@
 // the fallback when the native call is unavailable.
 
 import { MeshNative } from "mesh-native";
+import { basename } from "path";
 import { type Mesh, parseMesh } from "./mesh";
 
 /** The parsed mesh as raw little-endian byte buffers; null where the format carries none. */
@@ -53,7 +54,7 @@ export function payloadToMesh(name: string, payload: Payload): Mesh {
 
 /** Read and parse a mesh file from disk, natively (no readFile size cap). */
 export function loadMeshAt(path: string): Promise<Mesh> {
-  const name = path.split("/").pop() ?? path;
+  const name = basename(path);
   return MeshNative.load(path).then((payload) => payloadToMesh(name, payload));
 }
 

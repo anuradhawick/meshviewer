@@ -7,6 +7,7 @@ GTK 4 window on Linux.
 
 - **Tabs** across the top — one per open mesh, `×` closes a tab. Dropping files onto **New Tab** or the unused tab strip opens them as new tabs; dropping onto an existing tab adds meshes to that view. Repeated drops are allowed.
 - **Drag & drop, by zone**: files dropped on the viewport are added to the current view as objects (multi-drop stacks them, repeats allowed); files dropped on **New Tab** open as new tabs, and drops on existing tabs add objects to those views. **Add to view…** (layers) and **Open…** (folder) pick through the system file picker.
+- **Recent STLs**: the history button lists the 50 most recently opened STL paths, newest first, without duplicates. The menu scrolls within the window; selecting an entry opens a new tab. History is remembered between runs.
 - **Objects per view**: a view holds any number of meshes as separate objects; each object gets a distinct random colour by default, pickable per object (hue slider or hex field).
 - **Lighting**: flat, Lambert, two-sided.
 - **Colouring**: solid, by face normal, or vertex colours (PLY).
@@ -14,7 +15,7 @@ GTK 4 window on Linux.
 - **Scene**: RGB axis lines (X red, Y green, Z blue) and a grey shaded XY plane, each toggleable.
 - **Orientation cube** with an axis triad in the top-right — click it to reset the view.
 - **Orbit** by dragging the viewport, **zoom** with the mouse wheel, **pan** with middle-mouse drag or Shift/Alt-drag.
-- **Light/dark mode**, remembered between runs.
+- **Preferences** remembered between runs: light/dark mode, lighting, display mode, axes, XY plane and backface culling. New tabs inherit the last chosen view settings.
 - Formats: **OBJ** (geometry; `mtl` materials not yet), **STL** (binary and ASCII), **PLY** (ascii, binary LE/BE; normals and colours), **GLB / glTF** (2.0, embedded buffers), **OFF** (incl. COFF face colours).
 
 ## Run
@@ -62,7 +63,7 @@ nsh check                     # Rust and TypeScript checks
   `web_link()`, which accepts only http(s), so `file://` URLs are silently discarded — use **Open…** for
   browser-sourced files — filed upstream as [longbridge/nsh#7185](https://github.com/longbridge/nsh/issues/7185).
 - **Duplicate opens**: repeated drops always create independent objects or tabs. The native **Open…** picker
-  switches to an existing tab when name+size match (it exposes no absolute path).
+  switches to an existing tab when the chosen path is already open.
 - **Narrow windows**: the tab strip shrinks tabs to ellipsised labels and clips beyond the available width; widen the
   window (or close tabs) to see full labels.
 

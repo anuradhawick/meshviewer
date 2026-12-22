@@ -25,6 +25,7 @@ import {
   toggleTheme,
 } from "../state";
 import { DropZone, NewTabDropHint, fileDropHandlers, TabDropHint } from "./DropZone";
+import { RecentsMenu } from "./RecentsMenu";
 import { IconButton } from "./IconButton";
 
 export function TopBar() {
@@ -91,6 +92,7 @@ export function TopBar() {
         icon={folderIcon}
         onPress={() => void openPicked()}
       />
+      <RecentsMenu />
       <IconButton
         label="Add meshes to the current view"
         icon={layersIcon}

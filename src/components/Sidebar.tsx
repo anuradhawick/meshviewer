@@ -4,7 +4,7 @@
 import { Text, View } from "nsh";
 import { triCount, vertexCount } from "../mesh";
 import { type ColourMode, type DisplayMode, type Lighting, type ViewFlags } from "../render";
-import { removeObject, setObjectColor, type TabDoc } from "../state";
+import { removeObject, setObjectColor, setViewFlag, type TabDoc } from "../state";
 import { ObjectRow } from "./ObjectRow";
 import { Section } from "./Section";
 import { Segmented } from "./Segmented";
@@ -14,7 +14,7 @@ export function Sidebar(props: { doc: () => TabDoc }) {
   const doc = props.doc; // an accessor: read it inside JSX so bindings follow tab switches
 
   const setFlag = <K extends keyof ViewFlags>(key: K, value: ViewFlags[K]) =>
-    doc().flags.update((f) => ({ ...f, [key]: value }));
+    setViewFlag(doc(), key, value);
 
   return (
     <View testID="sidebar" class="w-64 border-l border-foreground/10 p-3" style={{ flexDirection: "column" }}>

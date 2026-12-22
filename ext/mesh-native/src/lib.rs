@@ -53,6 +53,16 @@ pub struct MeshNative;
 
 #[module]
 impl MeshNative {
+    /// Pick mesh paths with the platform dialog, keeping paths for recents.
+    pub async fn pick_files() -> Result<Vec<String>, String> {
+        use nsh_core::file_dialog::{FileFilter, OpenDialog};
+        let dialog = OpenDialog::files()
+            .multiple(true)
+            .filter(FileFilter::new("Meshes", ["stl", "obj", "ply", "glb", "gltf", "off"]));
+        let paths = nsh_core::element::pick_paths(dialog).await?.unwrap_or_default();
+        Ok(paths.into_iter().map(|path| path.to_string_lossy().into_owned()).collect())
+    }
+
     /// Read a file from disk and parse it. The path is checked by the caller's
     /// own grants; Rust reads with the app's process permissions, so there is
     /// no size cap here (the TSX `fs/promises` readFile caps at 64 MiB).

@@ -8,13 +8,15 @@
 // view; New Tab opens separate views. UI feedback belongs to
 // DropZone, keeping drag state out of the document model.
 
-import { type Signal, Picker, Storage, colorScheme, setColorScheme, computed, signal } from "nsh";
+import { type Signal, colorScheme, setColorScheme, computed, signal } from "nsh";
 import { MeshNative } from "mesh-native";
-import { type Mesh, MESH_EXTENSIONS, triCount } from "./mesh";
+import { type Mesh, triCount } from "./mesh";
 import { type SceneObject, newSceneObjectId, randomObjectColor } from "./scene";
 import { type Camera, DEFAULT_CAMERA } from "./camera";
 import { type ViewFlags, DEFAULT_FLAGS } from "./render";
-import { bytesOf, loadMeshAt, parseMeshBytes } from "./io";
+import { bytesOf, loadMeshAt } from "./io";
+import { initRecents, rememberRecentStl } from "./recents";
+import { defaultViewSettings, readPreferences, saveTheme, saveViewSettings, type ViewSettings } from "./preferences";
 
 export interface TabDoc {
   id: number;
@@ -29,6 +31,10 @@ const activeId = signal<number | null>(null);
 const statusMsg = signal<string>("");
 
 let nextId = 1;
+let preferredView = defaultViewSettings();
+let pendingView: Partial<ViewSettings> = {};
+let themeChosen = false;
+let preferenceLoad: Promise<void> | null = null;
 
 export { docs, activeId, statusMsg };
 
@@ -62,7 +68,7 @@ function makeDoc(objects: SceneObject[]): TabDoc {
     name: docLabel(objects),
     objects,
     camera: signal<Camera>({ ...DEFAULT_CAMERA }),
-    flags: signal<ViewFlags>({ ...DEFAULT_FLAGS }),
+    flags: signal<ViewFlags>({ ...DEFAULT_FLAGS, ...preferredView }),
   };
 }
 
@@ -108,6 +114,23 @@ function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** Successful opens update history; persistence failures do not block viewing. */
+async function loadRememberedMesh(path: string): Promise<Mesh> {
+  const mesh = await loadMeshAt(path);
+  void rememberRecentStl(path).catch(() => setStatus("Could not save recent files"));
+  return mesh;
+}
+
+/** Recents always opens an independent view, including a file open elsewhere. */
+export async function openRecentStl(path: string): Promise<void> {
+  try {
+    const mesh = await loadRememberedMesh(path);
+    appendDoc(makeDoc([sceneObject(mesh, path, mesh.positions.byteLength)]));
+  } catch (error) {
+    setStatus(`Could not open ${path}: ${errMessage(error)}`);
+  }
+}
+
 /** Files dropped on the viewport: add them to the active view. Repeats are allowed — a view may hold the same file twice. */
 export async function addDroppedToActive(e: { uris: string[] }): Promise<void> {
   return addDroppedToDoc(activeId(), e);
@@ -121,7 +144,7 @@ export async function addDroppedToDoc(docId: number | null, e: { uris: string[] 
     if (path === null) continue; // web links are not meshes
     const name = path.split("/").pop() ?? path;
     try {
-      const mesh = await loadMeshAt(path);
+      const mesh = await loadRememberedMesh(path);
       added.push(sceneObject(mesh, path, mesh.positions.byteLength));
     } catch (err) {
       setStatus(`Could not open ${name}: ${errMessage(err)}`);
@@ -137,7 +160,7 @@ export async function openDroppedAsTabs(e: { uris: string[] }): Promise<void> {
     if (path === null) continue; // web links are not meshes
     const name = path.split("/").pop() ?? path;
     try {
-      const mesh = await loadMeshAt(path);
+      const mesh = await loadRememberedMesh(path);
       appendDoc(makeDoc([sceneObject(mesh, path, mesh.positions.byteLength)]));
     } catch (err) {
       setStatus(`Could not open ${name}: ${errMessage(err)}`);
@@ -155,63 +178,39 @@ function uriToPath(uri: string): string | null {
   }
 }
 
-/** Open files through the system file picker: each becomes its own tab. */
+/** The path-based native picker lets picked files participate in recents too. */
 export async function openPicked(): Promise<void> {
   try {
-    const picked = await Picker.pickFiles({
-      multiple: true,
-      filters: [{ name: "Meshes", extensions: MESH_EXTENSIONS }],
-    });
-    for (const f of picked) {
-      if (f.status === "tooLarge" || !f.file) {
-        setStatus(`${f.name} is too large`);
-        continue;
-      }
-      const bytes = await f.file.bytes();
-      // Dedupe: the picker exposes no absolute path (PickedFile has only
-      // name/type/size/bytes), so match name+size (user decision 2026-12-21).
-      const existing = docs().find((d) => d.objects.some((o) => o.name === f.name && o.size === bytes.byteLength));
+    for (const path of await MeshNative.pickFiles()) {
+      const existing = docs().find((doc) => doc.objects.some((object) => object.path === path));
       if (existing) {
         activeId.set(existing.id);
-        setStatus(`${f.name} is already open — switched to its tab`);
-        continue;
-      }
-      try {
-        const mesh = await parseMeshBytes(f.name, bytes);
-        appendDoc(makeDoc([sceneObject(mesh, null, bytes.byteLength)]));
-      } catch (err) {
-        setStatus(`Could not open ${f.name}: ${errMessage(err)}`);
+        void rememberRecentStl(path).catch(() => setStatus("Could not save recent files"));
+      } else {
+        await openRecentStl(path);
       }
     }
-  } catch {
-    // The user cancelled, or the picker is unavailable.
+  } catch (error) {
+    setStatus(`Could not open file picker: ${errMessage(error)}`);
   }
 }
 
-/** Pick files to add to the active view as objects (the layers button). */
+/** Pick paths and add their meshes to the view that requested the picker. */
 export async function addPickedToActive(): Promise<void> {
+  const docId = activeId();
   try {
-    const picked = await Picker.pickFiles({
-      multiple: true,
-      filters: [{ name: "Meshes", extensions: MESH_EXTENSIONS }],
-    });
     const added: SceneObject[] = [];
-    for (const f of picked) {
-      if (f.status === "tooLarge" || !f.file) {
-        setStatus(`${f.name} is too large`);
-        continue;
-      }
-      const bytes = await f.file.bytes();
+    for (const path of await MeshNative.pickFiles()) {
       try {
-        const mesh = await parseMeshBytes(f.name, bytes);
-        added.push(sceneObject(mesh, null, bytes.byteLength));
-      } catch (err) {
-        setStatus(`Could not open ${f.name}: ${errMessage(err)}`);
+        const mesh = await loadRememberedMesh(path);
+        added.push(sceneObject(mesh, path, mesh.positions.byteLength));
+      } catch (error) {
+        setStatus(`Could not open ${path}: ${errMessage(error)}`);
       }
     }
-    if (added.length > 0) setDocObjects(added);
-  } catch {
-    // The user cancelled, or the picker is unavailable.
+    if (added.length > 0) setDocObjects(added, docId);
+  } catch (error) {
+    setStatus(`Could not open file picker: ${errMessage(error)}`);
   }
 }
 
@@ -246,18 +245,38 @@ export function selectDoc(id: number): void {
   activeId.set(id);
 }
 
-// ---------------------------------------------------------------- theme
+// ---------------------------------------------------------------- preferences
 
-const THEME_KEY = "mesh-viewer.theme";
+/** Restore once, without replacing choices made while storage was loading. */
+export function initPreferences(): Promise<void> {
+  if (preferenceLoad) return preferenceLoad;
+  const recents = initRecents().catch(() => setStatus("Could not restore recent files"));
+  const appearance = readPreferences().then(({ theme, view }) => {
+    if (!themeChosen && theme) setColorScheme(theme);
+    preferredView = { ...view, ...pendingView };
+    for (const doc of docs()) {
+      doc.flags.update((flags) => ({ ...flags, ...preferredView }));
+    }
+  }).catch(() => setStatus("Could not restore preferences"));
+  preferenceLoad = Promise.all([appearance, recents]).then(() => {});
+  return preferenceLoad;
+}
 
-export function initTheme(): void {
-  Storage.getItem(THEME_KEY).then((v) => {
-    if (v === "light" || v === "dark") setColorScheme(v);
-  });
+/** Change the current view and remember applicable settings for future tabs. */
+export function setViewFlag<K extends keyof ViewFlags>(doc: TabDoc, key: K, value: ViewFlags[K]): void {
+  doc.flags.update((flags) => ({ ...flags, [key]: value }));
+  if (key === "colour") return; // colouring depends on the mesh's own attributes
+  const change = { [key]: value } as Partial<ViewSettings>;
+  pendingView = { ...pendingView, ...change };
+  preferredView = { ...preferredView, ...change };
+  void initPreferences().then(() => saveViewSettings(preferredView))
+    .catch(() => setStatus("Could not save view preferences"));
 }
 
 export function toggleTheme(): void {
+  themeChosen = true;
   const next = colorScheme() === "dark" ? "light" : "dark";
   setColorScheme(next);
-  Storage.setItem(THEME_KEY, next);
+  void initPreferences().then(() => saveTheme(next))
+    .catch(() => setStatus("Could not save appearance preference"));
 }
