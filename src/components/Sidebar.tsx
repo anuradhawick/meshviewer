@@ -2,11 +2,9 @@
 // scene toggles) and its object list, each object a row with its own colour.
 
 import { Text, View } from "nsh";
-import { DEFAULT_CAMERA } from "../camera";
 import { triCount, vertexCount } from "../mesh";
 import { type ColourMode, type DisplayMode, type Lighting, type ViewFlags } from "../render";
 import { removeObject, setObjectColor, type TabDoc } from "../state";
-import { Btn } from "./Btn";
 import { ObjectRow } from "./ObjectRow";
 import { Section } from "./Section";
 import { Segmented } from "./Segmented";
@@ -19,7 +17,7 @@ export function Sidebar(props: { doc: () => TabDoc }) {
     doc().flags.update((f) => ({ ...f, [key]: value }));
 
   return (
-    <View class="w-64 border-l border-foreground/10 p-3" style={{ flexDirection: "column" }}>
+    <View testID="sidebar" class="w-64 border-l border-foreground/10 p-3" style={{ flexDirection: "column" }}>
       <Text class="text-sm font-semibold text-foreground">{doc().name}</Text>
       <Text class="text-xs text-muted-foreground">
         {doc().objects.reduce((s, o) => s + vertexCount(o.mesh), 0).toLocaleString()} vertices ·{" "}
@@ -55,18 +53,19 @@ export function Sidebar(props: { doc: () => TabDoc }) {
       <ToggleRow label="XY plane" checked={doc().flags().plane} onChange={(v) => setFlag("plane", v)} />
       <ToggleRow label="Backface culling" checked={doc().flags().cull} onChange={(v) => setFlag("cull", v)} />
 
-      {doc().objects.length > 0 && (
-        <>
-          <Section title={`Objects (${doc().objects.length})`} />
-          {doc().objects.map((o) => (
-            <ObjectRow obj={o} onColor={(c) => setObjectColor(doc().id, o.id, c)} onRemove={() => removeObject(doc().id, o.id)} />
-          ))}
-        </>
-      )}
+      <If when={doc().objects.length > 0}>
+        <Section title={`Objects (${doc().objects.length})`} />
+        <Each of={doc().objects} key={(o) => o.id}>
+          {(obj) => (
+            <ObjectRow
+              obj={obj}
+              onColor={(c) => setObjectColor(doc().id, obj().id, c)}
+              onRemove={() => removeObject(doc().id, obj().id)}
+            />
+          )}
+        </Each>
+      </If>
 
-      <View class="flex-row gap-2 pt-3">
-        <Btn label="Reset view" onPress={() => doc().camera.set({ ...DEFAULT_CAMERA })} />
-      </View>
     </View>
   );
 }

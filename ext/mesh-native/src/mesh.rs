@@ -111,39 +111,6 @@ pub fn f32_from_bytes(b: &[u8]) -> Vec<f32> {
         .collect()
 }
 
-/// Little-endian bytes back as a slice of u32.
-pub fn u32_from_bytes(b: &[u8]) -> Vec<u32> {
-    b.chunks_exact(4)
-        .map(|c| u32::from_le_bytes(c.try_into().expect("chunk of 4 bytes")))
-        .collect()
-}
-
-/// Little-endian bytes of a slice of u16.
-pub fn u16_le_bytes(v: &[u16]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(v.len() * 2);
-    for x in v {
-        out.extend_from_slice(&x.to_le_bytes());
-    }
-    out
-}
-
-// The renderer's quantisation constants, shared with the TypeScript tables in
-// `src/render.ts` — a face brightness `BRIGHT_MIN + BRIGHT_SPAN * l / (LEVELS - 1)`
-// for colour-table level `l` in `0..LEVELS`, and `DEPTH_LEVELS` painter's-sort
-// buckets. Keeping them here means the native `collect` and the JS fallback
-// produce byte-identical levels.
-pub const BRIGHT_MIN: f32 = 0.3;
-pub const BRIGHT_SPAN: f32 = 0.7;
-pub const LEVELS: usize = 64;
-pub const DEPTH_LEVELS: u32 = 512;
-
-/// Quantise a brightness in BRIGHT_MIN..1 to a colour-table level (the TS
-/// `brightLevel`, at native speed).
-pub fn quantise(bright: f32) -> u32 {
-    let l = ((bright - BRIGHT_MIN) / BRIGHT_SPAN * (LEVELS as f32 - 1.0)).round();
-    (l.max(0.0) as u32).min(LEVELS as u32 - 1)
-}
-
 pub fn u32_le_bytes(v: &[u32]) -> Vec<u8> {
     let mut out = Vec::with_capacity(v.len() * 4);
     for x in v {

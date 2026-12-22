@@ -12,15 +12,5 @@ nsh-gpu = "0.10"
 base64 = "0.22"
 serde_json = "1"
 
-# NOTE: profile settings here have no effect — nsh builds this crate from its
-# generated workspace (.nsh/rust/Cargo.toml, rewritten on every nsh run), which
-# pins the app's own crates to `[profile.dev.package."mesh-native"] opt-level = 0`
-# for fast dev rebuilds. That is why heavy meshes (3DBenchy: 225k tris) crawl in
-# `nsh test` / `nsh run`: the per-vertex and per-face loops run unoptimised (a
-# debug build is ~90x slower on them — measured). `nsh run --release` compiles
-# this crate at opt-level 3 and is the supported way to get native-speed loops.
-# The headless test binary stays on the dev profile even under `nsh test
-# --release` (verified: identical timings), so keep test fixtures small.
-
 [lib]
 crate-type = ["lib"]

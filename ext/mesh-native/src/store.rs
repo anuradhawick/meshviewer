@@ -6,7 +6,7 @@
 //! cross as the app's convention: raw little-endian (`Vec<u8>` ↔ `Uint8Array`).
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// One stored mesh: positions and per-vertex colours as f32 triples, triangle
 /// indices as u32 (empty for a triangle soup). All in the mesh's own order.
@@ -17,8 +17,8 @@ pub struct StoredMesh {
     pub indices: Vec<u32>,
 }
 
-fn store() -> &'static Mutex<BTreeMap<String, StoredMesh>> {
-    static STORE: OnceLock<Mutex<BTreeMap<String, StoredMesh>>> = OnceLock::new();
+fn store() -> &'static Mutex<BTreeMap<String, Arc<StoredMesh>>> {
+    static STORE: OnceLock<Mutex<BTreeMap<String, Arc<StoredMesh>>>> = OnceLock::new();
     STORE.get_or_init(Default::default)
 }
 
@@ -37,7 +37,7 @@ fn u32s(bytes: &[u8]) -> Vec<u32> {
 pub fn put(id: &str, positions: &[u8], colors: &[u8], indices: &[u8]) {
     store().lock().unwrap_or_else(|e| e.into_inner()).insert(
         id.into(),
-        StoredMesh { positions: f32s(positions), colors: f32s(colors), indices: u32s(indices) },
+        Arc::new(StoredMesh { positions: f32s(positions), colors: f32s(colors), indices: u32s(indices) }),
     );
 }
 
@@ -47,6 +47,6 @@ pub fn remove(id: &str) {
 }
 
 /// The stored mesh under `id`, if the app still holds it.
-pub fn get(id: &str) -> Option<StoredMesh> {
+pub fn get(id: &str) -> Option<Arc<StoredMesh>> {
     store().lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned()
 }

@@ -4,9 +4,9 @@
 // looks live in ./palette — the one source for both the canvas and the JSX
 // class strings.
 //
-// Drop routing is by zone: files dropped on the window (App's root view — the
-// viewport, the sidebar, the status line) are added to the active view as
-// objects; files dropped on the tab strip open as their own tabs.
+// Files dropped on the viewport or an existing tab become objects in that
+// view; New Tab opens separate views. UI feedback belongs to
+// DropZone, keeping drag state out of the document model.
 
 import { type Signal, Picker, Storage, colorScheme, setColorScheme, computed, signal } from "nsh";
 import { MeshNative } from "mesh-native";
@@ -27,11 +27,10 @@ export interface TabDoc {
 const docs = signal<TabDoc[]>([]);
 const activeId = signal<number | null>(null);
 const statusMsg = signal<string>("");
-const dragging = signal(false);
 
 let nextId = 1;
 
-export { docs, activeId, statusMsg, dragging };
+export { docs, activeId, statusMsg };
 
 export const activeDoc = computed(() => docs().find((d) => d.id === activeId()) ?? null);
 
@@ -79,15 +78,20 @@ function appendDoc(doc: TabDoc): void {
 }
 
 /**
- * Add objects to the active view, replacing that document under a fresh id:
+ * Add objects to the chosen view, replacing that document under a fresh id:
  * the tab strip keys each tab by id, and a keyed Each child is not re-run for
  * a replaced object under the same key — under the old id the tab's label
  * would keep reading the old name from its closure. Camera and flags signals
  * carry over, so the view keeps its orientation while objects accumulate.
  */
-function setDocObjects(added: SceneObject[]): void {
-  const cur = activeDoc();
+function setDocObjects(added: SceneObject[], docId = activeId()): void {
+  const cur = docs().find((doc) => doc.id === docId);
   if (!cur) {
+    if (docId !== null) {
+      // The destination was closed while parsing; release the new meshes.
+      added.forEach((object) => MeshNative.dropMesh(String(object.id)));
+      return;
+    }
     appendDoc(makeDoc(added));
     return;
   }
@@ -104,9 +108,13 @@ function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Files dropped on the window (the viewport and sidebar zone): add them to the active view. Repeats are allowed — a view may hold the same file twice. */
+/** Files dropped on the viewport: add them to the active view. Repeats are allowed — a view may hold the same file twice. */
 export async function addDroppedToActive(e: { uris: string[] }): Promise<void> {
-  dragging.set(false);
+  return addDroppedToDoc(activeId(), e);
+}
+
+/** Add dropped meshes to the chosen document, even if another tab is active. */
+export async function addDroppedToDoc(docId: number | null, e: { uris: string[] }): Promise<void> {
   const added: SceneObject[] = [];
   for (const uri of e.uris) {
     const path = uriToPath(uri);
@@ -119,23 +127,15 @@ export async function addDroppedToActive(e: { uris: string[] }): Promise<void> {
       setStatus(`Could not open ${name}: ${errMessage(err)}`);
     }
   }
-  if (added.length > 0) setDocObjects(added);
+  if (added.length > 0) setDocObjects(added, docId);
 }
 
-/** Files dropped on the tab strip: each opens as its own tab, deduped by path. */
+/** Every file dropped on New Tab or unused strip space opens a fresh tab. */
 export async function openDroppedAsTabs(e: { uris: string[] }): Promise<void> {
-  dragging.set(false);
   for (const uri of e.uris) {
     const path = uriToPath(uri);
     if (path === null) continue; // web links are not meshes
     const name = path.split("/").pop() ?? path;
-    // Dedupe by path before reading: an already-open file only switches tabs.
-    const existing = docs().find((d) => d.objects.some((o) => o.path === path));
-    if (existing) {
-      activeId.set(existing.id);
-      setStatus(`${name} is already open — switched to its tab`);
-      continue;
-    }
     try {
       const mesh = await loadMeshAt(path);
       appendDoc(makeDoc([sceneObject(mesh, path, mesh.positions.byteLength)]));

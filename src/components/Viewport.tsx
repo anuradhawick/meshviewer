@@ -1,13 +1,10 @@
-// The 3D viewport: the GPU renderer (GpuScene) takes the solid display mode;
-// the canvas takes wire and both (the mesh's own edges are CPU work for now)
-// and every no-GPU device — a GPU view draws nothing of its own without one,
-// so the canvas is the safe default wherever a GPU is not promised.
+// All mesh display modes use the native GPU renderer. Canvas draws only the gizmo.
 
-import { Canvas, type CanvasRenderingContext2D, computed, View } from "nsh";
+import { Canvas, type CanvasRenderingContext2D, computed, View, type MouseEvent } from "nsh";
 import { DEFAULT_CAMERA } from "../camera";
 import { palette } from "../palette";
-import { renderGizmo, renderScene, sceneFrame } from "../render";
-import { activeDoc, type TabDoc } from "../state";
+import { renderGizmo, sceneFrame } from "../render";
+import { type TabDoc } from "../state";
 import { GpuScene } from "./GpuScene";
 
 export function Viewport(props: { doc: () => TabDoc }) {
@@ -16,7 +13,21 @@ export function Viewport(props: { doc: () => TabDoc }) {
   // extra key mid-drag doesn't flip it).
   let last: { x: number; y: number } | null = null;
   let panning = false;
-  // The viewport's size, tracked from the canvas draw: the zoom-to-cursor maths
+  // Native mouse moves report the held button; the responder handles primary
+  // button/touch drags. Keep their positions separate to avoid double movement.
+  let mousePosition: { x: number; y: number } | null = null;
+
+  const pan = (dx: number, dy: number) => {
+    props.doc().camera.update((c) => ({ ...c, panX: c.panX + dx, panY: c.panY + dy }));
+  };
+
+  const mouseMove = (e: MouseEvent) => {
+    if (e.pressedButton === "middle" && mousePosition) {
+      pan(e.position.x - mousePosition.x, e.position.y - mousePosition.y);
+    }
+    mousePosition = e.position;
+  };
+  // The viewport's size, tracked from the GPU view's layout: the zoom-to-cursor maths
   // needs it, and the wheel event carries the cursor position but not the box.
   let size = { width: 1, height: 1 };
 
@@ -30,7 +41,7 @@ export function Viewport(props: { doc: () => TabDoc }) {
     last = { x: e.locationX, y: e.locationY };
     if (panning) {
       // Pan follows the pointer: the model moves with the drag, screen-locked.
-      props.doc().camera.update((c) => ({ ...c, panX: c.panX + dx, panY: c.panY + dy }));
+      pan(dx, dy);
       return;
     }
     // Orbit: yaw spins the turntable, pitch lifts the camera's elevation above
@@ -61,12 +72,6 @@ export function Viewport(props: { doc: () => TabDoc }) {
     });
   };
 
-  const draw = (cx: CanvasRenderingContext2D, s: { width: number; height: number }) => {
-    size = s;
-    const doc = activeDoc();
-    if (doc) renderScene(cx, s.width, s.height, doc.objects, doc.camera(), doc.flags(), palette());
-  };
-
   const drawGizmo = (cx: CanvasRenderingContext2D, s: { width: number; height: number }) => {
     renderGizmo(cx, s.width, s.height, props.doc().camera(), palette());
   };
@@ -93,39 +98,41 @@ export function Viewport(props: { doc: () => TabDoc }) {
       onResponderRelease={() => { last = null; }}
       onResponderTerminationRequest={() => false}
       onWheel={zoomAt}
+      onMouseEnter={(e) => { mousePosition = e.position; }}
+      onMouseMove={mouseMove}
+      onMouseUp={(e) => { mousePosition = e.position; }}
+      onMouseLeave={() => { mousePosition = null; }}
     >
-      {/* The renderer choice is a binding, not a body snapshot: `<If>` runs
-          again when the condition's truth changes, swapping the two views. */}
-      <If when={doc()?.flags().display === "solid"} else={<Canvas draw={draw} style={{ flex: 1 }} />}>
-        <GpuScene
-          meshes={doc().objects.map((o) => ({ id: String(o.id), color: o.color }))}
-          yaw={doc().camera().yaw}
-          pitch={doc().camera().pitch}
-          zoom={doc().camera().zoom}
-          panX={doc().camera().panX}
-          panY={doc().camera().panY}
-          center={frame().center}
-          radius={frame().radius}
-          planeExtent={frame().planeExtent}
-          lighting={doc().flags().lighting === "flat" ? 0 : doc().flags().lighting === "twoside" ? 2 : 1}
-          colour={doc().flags().colour === "solid" ? 0 : doc().flags().colour === "normal" ? 1 : 2}
-          cull={doc().flags().cull}
-          axes={doc().flags().axes}
-          plane={doc().flags().plane}
-          palette={{
-            bg: palette().bg,
-            plane: palette().plane,
-            planeEdge: palette().planeEdge,
-            axisX: palette().axisX,
-            axisY: palette().axisY,
-            axisZ: palette().axisZ,
-          }}
-          onLayout={(e) => {
-            size = { width: e.bounds.size.width, height: e.bounds.size.height };
-          }}
-          style={{ flex: 1 }}
-        />
-      </If>
+      <GpuScene
+        meshes={doc().objects.map((o) => ({ id: String(o.id), color: o.color }))}
+        yaw={doc().camera().yaw}
+        pitch={doc().camera().pitch}
+        zoom={doc().camera().zoom}
+        panX={doc().camera().panX}
+        panY={doc().camera().panY}
+        center={frame().center}
+        radius={frame().radius}
+        planeExtent={frame().planeExtent}
+        lighting={doc().flags().lighting === "flat" ? 0 : doc().flags().lighting === "twoside" ? 2 : 1}
+        colour={doc().flags().colour === "solid" ? 0 : doc().flags().colour === "normal" ? 1 : 2}
+        display={doc().flags().display === "solid" ? 0 : doc().flags().display === "wire" ? 1 : 2}
+        cull={doc().flags().cull}
+        axes={doc().flags().axes}
+        plane={doc().flags().plane}
+        palette={{
+          bg: palette().bg,
+          wire: palette().wire,
+          plane: palette().plane,
+          planeEdge: palette().planeEdge,
+          axisX: palette().axisX,
+          axisY: palette().axisY,
+          axisZ: palette().axisZ,
+        }}
+        onLayout={(e) => {
+          size = { width: e.bounds.size.width, height: e.bounds.size.height };
+        }}
+        style={{ flex: 1 }}
+      />
       <View
         style={{ position: "absolute", top: 8, right: 8, width: 96, height: 96 }}
         role="button"

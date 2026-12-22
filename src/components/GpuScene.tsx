@@ -18,13 +18,14 @@ interface GpuSceneProps {
   planeExtent: number;
   lighting: number;
   colour: number;
+  display: number;
   cull: boolean;
   axes: boolean;
   plane: boolean;
   palette: Record<string, string>;
 }
 
-export const GpuScene = gpuView<GpuSceneProps, { frame: { n: number; t: number } }>("mesh/scene", {
+export const GpuScene = gpuView<GpuSceneProps>("mesh/scene", {
   props: [
     "meshes",
     "yaw",
@@ -37,10 +38,10 @@ export const GpuScene = gpuView<GpuSceneProps, { frame: { n: number; t: number }
     "planeExtent",
     "lighting",
     "colour",
+    "display",
     "cull",
     "axes",
     "plane",
     "palette",
   ],
-  events: ["frame"],
 });

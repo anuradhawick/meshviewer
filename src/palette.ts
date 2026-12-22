@@ -10,7 +10,7 @@
 //    own themed tokens (`bg-background`, `text-foreground`, `bg-primary`,
 //    `bg-muted`, …), which follow `colorScheme()` for free.
 
-import { computed, token } from "nsh";
+import { computed, token, type BoxShadowLayer } from "nsh";
 import { type Palette } from "./render";
 
 // ---------------------------------------------------------------- canvas palette
@@ -82,7 +82,44 @@ export function tabLook(selected: boolean): string {
   return `rounded-(--radius) ${selected ? "bg-foreground/15" : "bg-foreground/5 hover:bg-foreground/10"}`;
 }
 
-/** The tooltip bubble and its label: inverted against the app's foreground, so it reads in both schemes. */
+/** Tooltips use the current theme's popover surface and matching text. */
 export function tooltipLook(): { bubble: string; label: string } {
-  return { bubble: "rounded-(--radius) bg-foreground px-2 py-1", label: "text-xs text-background" };
+  return {
+    bubble: "rounded-(--radius-control) bg-popover border border-border px-2 py-1 shadow-md",
+    label: "text-xs text-popover-foreground",
+  };
+}
+
+/** Colour editing uses the app's popover and field surfaces in both schemes. */
+export function colorPickerLook(): { popup: string; trigger: string; thumb: string; field: string } {
+  return {
+    popup: "rounded-(--radius) bg-popover border border-border shadow-lg",
+    trigger: "rounded-full p-1 hover:bg-foreground/10 focus-visible:bg-foreground/10",
+    thumb: "size-4 rounded-full border-2 border-popover shadow-sm",
+    field: "w-full bg-field border border-input rounded-(--radius-control) px-2 py-1 text-xs text-popover-foreground",
+  };
+}
+
+
+/** Inset glow stays inside each destination, clear of the sidebar and toolbar. */
+export function dropZoneLook(active: boolean): { frame: string; glow: BoxShadowLayer[] } {
+  return {
+    frame: `items-center justify-center rounded-(--radius) bg-primary/5 ${active ? "border-[3px] border-primary" : "border-2 border-primary/40"}`,
+    glow: [{
+      x: 0, y: 0, blur: active ? 24 : 12, spread: active ? 2 : 0, inset: true,
+      color: `color-mix(in srgb, ${token("primary")} ${active ? 40 : 15}%, transparent)`,
+    }],
+  };
+}
+
+
+/** Compact tab feedback: a distinct outline with a small, even inner glow. */
+export function tabDropLook(active: boolean): { frame: string; glow: BoxShadowLayer[] } {
+  return {
+    frame: `rounded-(--radius) border-2 ${active ? "border-primary bg-primary/5" : "border-primary/40"}`,
+    glow: [{
+      x: 0, y: 0, blur: active ? 8 : 4, inset: true,
+      color: `color-mix(in srgb, ${token("primary")} ${active ? 28 : 12}%, transparent)`,
+    }],
+  };
 }

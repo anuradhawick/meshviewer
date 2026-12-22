@@ -3,53 +3,56 @@
 // the hex editor below it; every group sits flush with the row edges.
 
 import { signal, Text, View } from "nsh";
-import { ColorField, ColorPicker, ColorSlider, ColorSwatch, Popover } from "nsh/base";
+import { ColorField, ColorPicker, ColorSlider, Popover } from "nsh/base";
 import closeIcon from "../icons/close.svg";
 import { triCount } from "../mesh";
-import { tooltipLook } from "../palette";
+import { colorPickerLook } from "../palette";
 import { type SceneObject } from "../scene";
 import { IconButton } from "./IconButton";
 
-export function ObjectRow(props: { obj: SceneObject; onColor: (color: string) => void; onRemove: () => void }) {
-  const o = props.obj;
+export function ObjectRow(props: { obj: () => SceneObject; onColor: (color: string) => void; onRemove: () => void }) {
+  const obj = props.obj;
   const open = signal(false);
-  const tip = tooltipLook();
+  const look = colorPickerLook();
   return (
-    <ColorPicker value={o.color} onChange={(e) => props.onColor(e.value)} style={{ minWidth: 0 }}>
+    <ColorPicker value={obj().color} format="hex" onChange={(e) => props.onColor(e.formatted)} style={{ minWidth: 0 }}>
       <View class="flex-row items-center gap-2 py-1">
         <Popover
           open={open()}
           onOpenChange={({ open: next }) => open.set(next)}
-          popupClass={tip.bubble}
+          popupClass={look.popup}
           trigger={
-            <View role="button" onPress={() => open.set(!open())} accessibilityLabel={`${o.name} colour`} class="rounded-full">
-              <ColorSwatch color={o.color} class="size-4 rounded-full" />
+            <View role="button" onPress={() => open.set(!open())} accessibilityLabel={`${obj().name} colour`} class={look.trigger}>
+              {/* The swatch's look, but not the interactive ColorSwatch: a pressable
+                  child inside the trigger eats the trigger's press in a flex row
+                  and the popover never opens (bisected 2026-12-22). */}
+              <View testID={`object-color-${obj().id}`} class="size-4 rounded-full border border-foreground/20" style={{ backgroundColor: obj().color }} />
             </View>
           }
         >
-          <View class="flex-col gap-2 p-2" style={{ width: 220 }}>
+          <View testID={`color-popup-${obj().id}`} class="flex-col gap-3 p-3 bg-popover rounded-(--radius)" style={{ width: 220 }}>
             <ColorSlider
               colorSpace="hsb"
               channel="hue"
               fillThumb
-              class="w-full"
+              class="w-full h-6 justify-center px-2"
               trackStyle={{ height: 8 }}
               trackClass="rounded-full"
-              thumbClass="size-4 rounded-full border-2 border-background shadow-sm"
+              thumbClass={look.thumb}
               thumbStyle={{ height: 16, width: 16 }}
-              accessibilityLabel={`${o.name} hue`}
+              accessibilityLabel={`${obj().name} hue`}
             />
             <ColorField
-              class="w-full border border-foreground/20 rounded-(--radius) px-2 py-1 text-xs text-foreground"
-              accessibilityLabel={`${o.name} hex`}
+              class={look.field}
+              accessibilityLabel={`${obj().name} hex`}
             />
           </View>
         </Popover>
         <Text class="flex-1 text-sm text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis", minWidth: 0 }}>
-          {o.name}
+          {obj().name}
         </Text>
-        <Text class="text-xs text-muted-foreground">{triCount(o.mesh).toLocaleString()} tris</Text>
-        <IconButton label={`Remove ${o.name}`} icon={closeIcon} onPress={props.onRemove} testID={`remove-object-${o.id}`} />
+        <Text class="text-xs text-muted-foreground">{triCount(obj().mesh).toLocaleString()} tris</Text>
+        <IconButton label={`Remove ${obj().name}`} icon={closeIcon} onPress={props.onRemove} testID={`remove-object-${obj().id}`} />
       </View>
     </ColorPicker>
   );

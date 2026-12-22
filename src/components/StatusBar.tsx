@@ -9,7 +9,7 @@ export function StatusBar() {
   // way the message renders on both headless and the real GTK target (verified
   // 2026-12-21). Note: setStatus auto-clears 6 s after the last message.
   return (
-    <View class="border-t border-foreground/10 px-3 py-0.5" style={{ minHeight: 22 }}>
+    <View testID="statusbar" class="border-t border-foreground/10 px-3 py-0.5" style={{ minHeight: 22 }}>
       <Text class="text-xs text-foreground">{statusMsg()}</Text>
     </View>
   );

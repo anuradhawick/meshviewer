@@ -11,17 +11,9 @@
 //! per object and builds the GPU buffers then — the 8 MB of a Benchy never
 //! crosses to JS, and a camera drag moves uniforms, not data.
 //!
-//! Uniforms: every draw binds its own 144-byte uniform buffer (the camera
-//! rows, centre, scale, origin, light are shared; the colour, the lighting
-//! code and the colour mode are per object). One buffer per draw would be
-//! overwritten before the pass runs — queue writes all complete before the
-//! render pass executes — so each object owns its buffer and bind group.
-//!
-//! The maths mirrors `src/render.ts` and `src/camera.ts` exactly: the Z-up
-//! turntable rotation, the centre-normalise-rotate-perspective-divide
-//! projection (PERSP 3.5), the BRIGHT_MIN/BRIGHT_SPAN lighting band and the
-//! three lighting modes; flat face normals come from screen-space
-//! derivatives, so any winding and any indexed or soup buffer shade the same.
+//! All display modes use the same cached triangle buffers and depth-tested
+//! pipeline. Wire edges come from barycentric coordinates in the fragment
+//! shader; camera changes only upload small uniform buffers.
 
 use std::collections::BTreeMap;
 
@@ -35,7 +27,7 @@ use crate::store;
 const PERSP: f32 = 3.5;
 
 const SHADER: &str = r#"
-// The app's shading band (mesh.rs BRIGHT_MIN/BRIGHT_SPAN), in step with it.
+// Ambient plus diffuse lighting.
 const BRIGHT_MIN: f32 = 0.3;
 const BRIGHT_SPAN: f32 = 0.7;
 
@@ -48,8 +40,9 @@ struct Uniforms {
   off: vec4f,    // xy = screen origin, zw = (2/width, 2/height)
   base: vec4f,   // rgb = the draw's colour, w = the lighting code
   modes: vec4f,  // x = the colour mode (0 solid, 1 by normal, 2 vertex),
-                 // y = the mesh carries vertex colours
+                 // y = the mesh carries vertex colours, z = display (0 solid, 1 wire, 2 both)
   light: vec4f,  // rgb = the light direction, normalised
+  wire: vec4f,   // rgb = wire colour
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 
@@ -57,24 +50,70 @@ struct VsOut {
   @builtin(position) clip: vec4f,
   @location(0) vpos: vec3f, // the view-space position, pre-divide
   @location(1) col: vec3f,
+  @location(2) @interpolate(linear) bary: vec3f,
+}
+
+fn view_position(pos: vec3f) -> vec3f {
+  let x = (pos - u.center.xyz) * u.params.x;
+  return vec3f(dot(u.row0.xyz, x), dot(u.row1.xyz, x), dot(u.row2.xyz, x));
+}
+
+fn clip_position(view: vec3f) -> vec4f {
+  // WebGPU clips to 0 <= z <= w. View z increases towards the eye.
+  let distance = u.params.z - view.z;
+  let near = 0.1;
+  let far = 16.0;
+  return vec4f(
+    (u.off.x * u.off.z - 1.0) * distance + view.x * u.params.z * u.params.y * u.off.z,
+    (1.0 - u.off.y * u.off.w) * distance + view.y * u.params.z * u.params.y * u.off.w,
+    far / (far - near) * (distance - near), distance);
 }
 
 @vertex
-fn vs_main(@location(0) pos: vec3f, @location(1) col: vec3f) -> VsOut {
-  // The camera pipeline of src/render.ts: centre, normalise, rotate,
-  // perspective-divide, scale and offset — the same maths, on the GPU.
-  let x = (pos - u.center.xyz) * u.params.x;
-  let rx = dot(u.row0.xyz, x);
-  let ry = dot(u.row1.xyz, x);
-  let rz = dot(u.row2.xyz, x);
-  let denom = max(u.params.z - rz, 0.4);
-  let pf = u.params.z / denom;
-  let sx = u.off.x + rx * pf * u.params.y;
-  let sy = u.off.y - ry * pf * u.params.y;
+fn vs_main(@location(0) pos: vec3f, @location(1) col: vec3f, @builtin(vertex_index) vertex: u32) -> VsOut {
   var out: VsOut;
-  out.clip = vec4f(sx * u.off.z - 1.0, 1.0 - sy * u.off.w, rz / 3.0, 1.0);
-  out.vpos = vec3f(rx, ry, rz);
+  out.vpos = view_position(pos);
+  out.clip = clip_position(out.vpos);
+  out.bary = vec3f(0.0);
+  out.bary[vertex % 3u] = 1.0;
   out.col = col;
+  return out;
+}
+
+struct LineOut {
+  @builtin(position) clip: vec4f,
+  @location(0) col: vec3f,
+}
+
+@vertex
+fn vs_line(@location(0) start: vec3f, @location(1) end: vec3f,
+           @location(2) col: vec3f, @location(3) width: f32,
+           @builtin(vertex_index) vertex: u32) -> LineOut {
+  var a = clip_position(view_position(start));
+  var b = clip_position(view_position(end));
+  var out: LineOut;
+  out.col = col;
+  out.clip = vec4f(2.0, 2.0, 2.0, 1.0); // fully clipped by default
+  // Clip the segment before dividing by w, including off-centre scenes
+  // whose world axes can cross the eye or far plane.
+  if (a.z < 0.0 && b.z < 0.0) { return out; }
+  if (a.z < 0.0) { a = mix(a, b, a.z / (a.z - b.z)); }
+  if (b.z < 0.0) { b = mix(b, a, b.z / (b.z - a.z)); }
+  let da = a.w - a.z;
+  let db = b.w - b.z;
+  if (da < 0.0 && db < 0.0) { return out; }
+  if (da < 0.0) { a = mix(a, b, da / (da - db)); }
+  if (db < 0.0) { b = mix(b, a, db / (db - da)); }
+  let delta = (b.xy / b.w - a.xy / a.w) / u.off.zw;
+  if (dot(delta, delta) < 0.000001) { return out; }
+  // A screen-space quad keeps the stroke width constant while zooming,
+  // with the endpoints' real depth retained for mesh occlusion.
+  let normal = normalize(vec2f(-delta.y, delta.x));
+  let corner = array<u32, 6>(0u, 1u, 2u, 2u, 1u, 3u)[vertex];
+  let endpoint = select(a, b, corner >= 2u);
+  let side = select(-1.0, 1.0, (corner % 2u) == 1u);
+  let offset = normal * (width * 0.5) * u.off.zw * side;
+  out.clip = vec4f(endpoint.xy + offset * endpoint.w, endpoint.z, endpoint.w);
   return out;
 }
 
@@ -108,12 +147,21 @@ fn fs_fill(in: VsOut) -> @location(0) vec4f {
   } else {
     colour = u.base.xyz * bright; // a vertex mode over a colourless mesh
   }
+  // Derivatives are evaluated outside divergent control flow. One-pixel
+  // triangle edges work without polygon-mode features or a second draw pass.
+  let edge = in.bary / max(fwidth(in.bary), vec3f(0.000001));
+  let inside = smoothstep(0.5, 1.5, min(edge.x, min(edge.y, edge.z)));
+  if (u.modes.z > 0.5) {
+    if (u.modes.z < 1.5 && inside >= 0.99) { discard; }
+    colour = mix(u.wire.rgb * max(bright, 0.5), colour, inside);
+    if (u.modes.z < 1.5) { colour = u.wire.rgb * max(bright, 0.5); }
+  }
   return vec4f(colour, 1.0);
 }
 
 @fragment
-fn fs_line(in: VsOut) -> @location(0) vec4f {
-  // Lines carry their colour as a vertex attribute (the axes, the plate edge).
+fn fs_line(in: LineOut) -> @location(0) vec4f {
+  // Each axis or plate edge instance carries its colour.
   return vec4f(in.col, 1.0);
 }
 "#;
@@ -190,15 +238,12 @@ impl Pal {
     }
 }
 
-/// One stored mesh as GPU buffers: the interleaved positions+colours, the
-/// triangle indices when the format carries them, and the per-draw uniform
+/// One stored mesh as GPU buffers: triangle positions+colours and a per-draw uniform
 /// buffer with its bind group (the colour rides in the uniform, so a colour
-/// change is a 144-byte write, never a buffer rebuild).
+/// change is a 160-byte write, never a buffer rebuild).
 struct MeshGpu {
     vert: wgpu::Buffer,
     vert_count: u64,
-    idx: Option<wgpu::Buffer>,
-    idx_count: u64,
     uniform: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     /// The mesh carries per-vertex colours (the colour mode 2 needs them).
@@ -218,6 +263,8 @@ pub struct MeshScene {
     plane_extent: f32,
     lighting: u32,
     colour_mode: u32,
+    display: u32,
+    wire: [f32; 3],
     cull: bool,
     axes: bool,
     plane: bool,
@@ -227,6 +274,7 @@ pub struct MeshScene {
     /// Their GPU buffers, keyed by id — built when an id first appears.
     meshes: BTreeMap<String, MeshGpu>,
     pipeline: Option<wgpu::RenderPipeline>,
+    pipeline_plate: Option<wgpu::RenderPipeline>,
     pipeline_line: Option<wgpu::RenderPipeline>,
     pipeline_key: Option<(wgpu::TextureFormat, bool)>,
     depth_view: Option<wgpu::TextureView>,
@@ -236,11 +284,10 @@ pub struct MeshScene {
     /// also the bind group the lines draw with — `fs_line` reads no uniform).
     plate_uniform: Option<wgpu::Buffer>,
     plate_bind_group: Option<wgpu::BindGroup>,
-    /// The axes and the plate edge: one lines buffer, rebuilt per frame.
+    /// The axes and the plate edge: seven line instances at most.
     lines: Option<wgpu::Buffer>,
     /// The plate's fill: six model-space corners, rebuilt per frame.
     plate_verts: Option<wgpu::Buffer>,
-    frames: u64,
 }
 
 impl MeshScene {
@@ -256,6 +303,8 @@ impl MeshScene {
             plane_extent: 1.0,
             lighting: 1,
             colour_mode: 0,
+            display: 0,
+            wire: [0.7; 3],
             cull: true,
             axes: true,
             plane: true,
@@ -263,6 +312,7 @@ impl MeshScene {
             order: Vec::new(),
             meshes: BTreeMap::new(),
             pipeline: None,
+            pipeline_plate: None,
             pipeline_line: None,
             pipeline_key: None,
             depth_view: None,
@@ -272,16 +322,18 @@ impl MeshScene {
             plate_bind_group: None,
             lines: None,
             plate_verts: None,
-            frames: 0,
         }
     }
 
     /// The interleaved vertex bytes of a stored mesh: position and colour per
     /// vertex, 24 bytes apart; a mesh without colours gets white.
     fn vertex_bytes(mesh: &store::StoredMesh) -> Vec<u8> {
-        let n = mesh.positions.len() / 3;
+        // Expand indexed inputs once so vertex_index % 3 identifies each
+        // triangle corner, without storing a separate barycentric attribute.
+        let n = if mesh.indices.is_empty() { mesh.positions.len() / 3 } else { mesh.indices.len() };
         let mut bytes: Vec<u8> = Vec::with_capacity(n * 24);
-        for v in 0..n {
+        for i in 0..n {
+            let v = if mesh.indices.is_empty() { i } else { mesh.indices[i] as usize };
             for k in 0..3 {
                 bytes.extend_from_slice(&mesh.positions[v * 3 + k].to_le_bytes());
             }
@@ -320,10 +372,10 @@ impl MeshScene {
         b
     }
 
-    /// One draw's full 144-byte uniform payload: the shared prefix, then the
+    /// One draw's full 160-byte uniform payload: the shared prefix, then the
     /// per-draw colour / lighting code, the colour mode and the light.
-    fn payload(prefix: &[u8], color: [f32; 3], lighting: f32, vcol: bool) -> Vec<u8> {
-        let mut b = Vec::with_capacity(144);
+    fn payload(&self, prefix: &[u8], color: [f32; 3], lighting: f32, vcol: bool, mesh: bool) -> Vec<u8> {
+        let mut b = Vec::with_capacity(160);
         b.extend_from_slice(prefix);
         let put = |b: &mut Vec<u8>, vals: [f32; 4]| {
             for v in vals {
@@ -331,40 +383,40 @@ impl MeshScene {
             }
         };
         put(&mut b, [color[0], color[1], color[2], lighting]);
-        put(&mut b, [0.0, if vcol { 1.0 } else { 0.0 }, 0.0, 0.0]);
+        put(&mut b, [
+            if mesh { self.colour_mode as f32 } else { 0.0 },
+            if vcol { 1.0 } else { 0.0 },
+            if mesh { self.display as f32 } else { 0.0 },
+            0.0,
+        ]);
         let lnorm = (0.4f32 * 0.4 + 0.55 * 0.55 + 0.75 * 0.75).sqrt();
         put(&mut b, [0.4 / lnorm, 0.55 / lnorm, 0.75 / lnorm, 0.0]);
+        put(&mut b, [self.wire[0], self.wire[1], self.wire[2], 0.0]);
         b
     }
 
-    /// The gizmo lines of one frame: the three axes (both ends each), then
-    /// the plate's four edges — model-space points, the shader projects them
-    /// through the same pipeline as the meshes.
-    fn line_bytes(&self) -> Vec<u8> {
-        let a = self.inv_radius.recip() * 1.25; // the axes' reach, model units
+    /// One instance per line: two endpoints, colour and physical pixel width.
+    /// The shader expands these to depth-tested screen-space quads. Axes use
+    /// the orientation cube's 2-point stroke; the plate edge stays at 1 point.
+    fn line_bytes(&self, px_per_point: f32) -> Vec<u8> {
+        let a = self.inv_radius.recip() * 1.25;
         let s = self.plane_extent;
-        let mut bytes: Vec<u8> = Vec::with_capacity(14 * 24);
-        let mut vert = |p: [f32; 3], c: [f32; 3]| {
-            for k in 0..3 {
-                bytes.extend_from_slice(&p[k].to_le_bytes());
-            }
-            for k in 0..3 {
-                bytes.extend_from_slice(&c[k].to_le_bytes());
+        let mut bytes = Vec::with_capacity(7 * 40);
+        let mut line = |start: [f32; 3], end: [f32; 3], color: [f32; 3], width: f32| {
+            for value in start.into_iter().chain(end).chain(color).chain([width * px_per_point]) {
+                bytes.extend_from_slice(&value.to_le_bytes());
             }
         };
-        let dirs = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-        for (i, d) in dirs.iter().enumerate() {
-            if !self.axes {
-                break;
+        if self.axes {
+            for (i, d) in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].iter().enumerate() {
+                line([-a * d[0], -a * d[1], -a * d[2]],
+                     [a * d[0], a * d[1], a * d[2]], self.pal.axis[i], 2.0);
             }
-            vert([-a * d[0], -a * d[1], -a * d[2]], self.pal.axis[i]);
-            vert([a * d[0], a * d[1], a * d[2]], self.pal.axis[i]);
         }
         if self.plane {
             let corners = [[-s, -s, 0.0], [s, -s, 0.0], [s, s, 0.0], [-s, s, 0.0]];
             for i in 0..4 {
-                vert(corners[i], self.pal.plane_edge);
-                vert(corners[(i + 1) % 4], self.pal.plane_edge);
+                line(corners[i], corners[(i + 1) % 4], self.pal.plane_edge, 1.0);
             }
         }
         bytes
@@ -406,7 +458,7 @@ impl GpuRenderer for MeshScene {
         }));
         self.plate_uniform = Some(device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("mesh-scene/plate-uniforms"),
-            size: 144,
+            size: 160,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         }));
@@ -420,7 +472,7 @@ impl GpuRenderer for MeshScene {
         }));
         self.lines = Some(device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("mesh-scene/lines"),
-            size: 14 * 24,
+            size: 7 * 40,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         }));
@@ -456,6 +508,7 @@ impl GpuRenderer for MeshScene {
             }
             "lighting" => self.lighting = int(),
             "colour" => self.colour_mode = int(),
+            "display" => self.display = int(),
             "cull" => self.cull = boolean(),
             "axes" => self.axes = boolean(),
             "plane" => self.plane = boolean(),
@@ -467,6 +520,7 @@ impl GpuRenderer for MeshScene {
                         pairs.push((k.clone(), parse_colour(s)));
                     }
                 }
+                self.wire = pairs.iter().find(|(k, _)| k == "wire").map_or([0.7; 3], |(_, c)| c.rgb);
                 self.pal = Pal::from_props(&pairs);
             }
             "meshes" => {
@@ -492,12 +546,14 @@ impl GpuRenderer for MeshScene {
     }
 
     fn render(&mut self, frame: &mut GpuFrame<'_>) {
+        if frame.width() == 0 || frame.height() == 0 { return; }
         let device = frame.device();
         let queue = frame.queue();
         let format = frame.format();
         let key = (format, self.cull);
         if self.pipeline_key != Some(key) {
-            self.pipeline = Some(self.fill_pipeline(device, format, self.cull));
+            self.pipeline = Some(self.fill_pipeline(device, format, self.cull, false));
+            self.pipeline_plate = Some(self.fill_pipeline(device, format, false, true));
             self.pipeline_line = Some(self.line_pipeline(device, format));
             self.pipeline_key = Some(key);
         }
@@ -539,22 +595,9 @@ impl GpuRenderer for MeshScene {
                 mapped_at_creation: false,
             });
             queue.write_buffer(&vert, 0, &bytes);
-            let idx = if mesh.indices.is_empty() {
-                None
-            } else {
-                let ib = device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("mesh-scene/idx"),
-                    size: (mesh.indices.len() * 4) as u64,
-                    usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                let ibytes: Vec<u8> = mesh.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
-                queue.write_buffer(&ib, 0, &ibytes);
-                Some(ib)
-            };
             let uniform = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("mesh-scene/uniforms"),
-                size: 144,
+                size: 160,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
@@ -570,9 +613,7 @@ impl GpuRenderer for MeshScene {
                 id.clone(),
                 MeshGpu {
                     vert,
-                    vert_count: (mesh.positions.len() / 3) as u64,
-                    idx_count: mesh.indices.len() as u64,
-                    idx,
+                    vert_count: (bytes.len() / 24) as u64,
                     vcol: !mesh.colors.is_empty(),
                     uniform,
                     bind_group,
@@ -588,17 +629,17 @@ impl GpuRenderer for MeshScene {
             if self.plane {
                 let verts = self.plate_bytes();
                 queue.write_buffer(self.plate_verts.as_ref().unwrap(), 0, &verts);
-                let uniforms = Self::payload(&prefix, self.pal.plane, 0.0, false);
-                queue.write_buffer(self.plate_uniform.as_ref().unwrap(), 0, &uniforms);
             }
+            let uniforms = self.payload(&prefix, self.pal.plane, 0.0, false, false);
+            queue.write_buffer(self.plate_uniform.as_ref().unwrap(), 0, &uniforms);
             for (id, color) in &self.order {
                 if let Some(gpu) = self.meshes.get(id) {
-                    let uniforms = Self::payload(&prefix, *color, self.lighting as f32, gpu.vcol);
+                    let uniforms = self.payload(&prefix, *color, self.lighting as f32, gpu.vcol, true);
                     queue.write_buffer(&gpu.uniform, 0, &uniforms);
                 }
             }
             if self.axes || self.plane {
-                let bytes = self.line_bytes();
+                let bytes = self.line_bytes(frame.scale());
                 queue.write_buffer(self.lines.as_ref().unwrap(), 0, &bytes);
             }
         }
@@ -625,7 +666,7 @@ impl GpuRenderer for MeshScene {
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: self.depth_view.as_ref().map_or(&target, |v| v),
+                    view: self.depth_view.as_ref().unwrap(),
                     depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
                     stencil_ops: None,
                 }),
@@ -636,59 +677,46 @@ impl GpuRenderer for MeshScene {
         };
 
         if !self.order.is_empty() {
-            // The fills: the plate, then the objects in the prop's order. The
-            // depth buffer sorts them, as the canvas's painter sort did.
-            pass.set_pipeline(self.pipeline.as_ref().unwrap());
+            // The plate first, without depth: it sits behind everything, exactly
+            // as the canvas paints it before the objects. The mesh fills follow,
+            // depth-tested so objects sort against each other.
             if self.plane {
+                pass.set_pipeline(self.pipeline_plate.as_ref().unwrap());
                 pass.set_bind_group(0, self.plate_bind_group.as_ref().unwrap(), &[]);
                 pass.set_vertex_buffer(0, self.plate_verts.as_ref().unwrap().slice(..));
                 pass.draw(0..6, 0..1);
             }
+            pass.set_pipeline(self.pipeline.as_ref().unwrap());
             for (id, _) in &self.order {
                 let Some(gpu) = self.meshes.get(id) else { continue };
                 pass.set_bind_group(0, &gpu.bind_group, &[]);
                 pass.set_vertex_buffer(0, gpu.vert.slice(..));
-                match &gpu.idx {
-                    Some(idx) => {
-                        pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
-                        pass.draw_indexed(0..gpu.idx_count as u32, 0, 0..1);
-                    }
-                    None => pass.draw(0..gpu.vert_count as u32, 0..1),
-                }
+                pass.draw(0..gpu.vert_count as u32, 0..1);
             }
 
-            // The lines on top: the axes, then the plate's edge — as the canvas
-            // strokes the axes over everything. (`fs_line` reads no uniform; the
-            // plate's bind group only feeds the shared vertex stage.)
+            // Axes and plate edges test against the mesh depth, so only
+            // exposed segments remain visible.
             if self.axes || self.plane {
                 pass.set_pipeline(self.pipeline_line.as_ref().unwrap());
                 pass.set_bind_group(0, self.plate_bind_group.as_ref().unwrap(), &[]);
                 pass.set_vertex_buffer(0, self.lines.as_ref().unwrap().slice(..));
                 let mut drawn = 0u32;
                 if self.axes {
-                    pass.draw(0..6, 0..1);
-                    drawn = 6;
+                    pass.draw(0..6, 0..3);
+                    drawn = 3;
                 }
                 if self.plane {
-                    pass.draw(drawn..drawn + 8, 0..1);
+                    pass.draw(0..6, drawn..drawn + 4);
                 }
             }
         }
-
-        // The pass borrows the frame (its encoder); drop it before emitting.
-        drop(pass);
-        self.frames += 1;
-        frame.emit(
-            "frame",
-            serde_json::json!({ "n": self.frames, "t": frame.time().as_secs_f64() }),
-        );
     }
 }
 
 impl MeshScene {
-    /// The solid-fill pipeline: the interleaved position+colour vertex layout,
-    /// depth-tested against the depth texture, back-face culled on demand.
-    fn fill_pipeline(&self, device: &wgpu::Device, format: wgpu::TextureFormat, cull: bool) -> wgpu::RenderPipeline {
+    /// Meshes use depth testing and conventional CCW front faces. The
+    /// decorative plate is two-sided and stays behind the mesh.
+    fn fill_pipeline(&self, device: &wgpu::Device, format: wgpu::TextureFormat, cull: bool, plate: bool) -> wgpu::RenderPipeline {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("mesh-scene/shader"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
@@ -737,13 +765,17 @@ impl MeshScene {
             }),
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: if cull { Some(wgpu::Face::Back) } else { None },
+                cull_mode: if cull && !plate { Some(wgpu::Face::Back) } else { None },
                 ..Default::default()
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
+                depth_write_enabled: Some(!plate),
+                depth_compare: Some(if plate {
+                    wgpu::CompareFunction::Always
+                } else {
+                    wgpu::CompareFunction::Less
+                }),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
@@ -753,8 +785,7 @@ impl MeshScene {
         })
     }
 
-    /// The lines pipeline: the same vertex layout, LineList topology, no depth
-    /// (the axes and the plate edge ride on top, as the canvas strokes them).
+    /// Instanced screen-space line quads, depth-tested against the mesh.
     fn line_pipeline(&self, device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("mesh-scene/shader/line"),
@@ -770,10 +801,10 @@ impl MeshScene {
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
                 module: &shader,
-                entry_point: Some("vs_main"),
+                entry_point: Some("vs_line"),
                 buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: 24,
-                    step_mode: wgpu::VertexStepMode::Vertex,
+                    array_stride: 40,
+                    step_mode: wgpu::VertexStepMode::Instance,
                     attributes: &[
                         wgpu::VertexAttribute {
                             format: wgpu::VertexFormat::Float32x3,
@@ -784,6 +815,16 @@ impl MeshScene {
                             format: wgpu::VertexFormat::Float32x3,
                             offset: 12,
                             shader_location: 1,
+                        },
+                        wgpu::VertexAttribute {
+                            format: wgpu::VertexFormat::Float32x3,
+                            offset: 24,
+                            shader_location: 2,
+                        },
+                        wgpu::VertexAttribute {
+                            format: wgpu::VertexFormat::Float32,
+                            offset: 36,
+                            shader_location: 3,
                         },
                     ],
                 })],
@@ -800,17 +841,15 @@ impl MeshScene {
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
             primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::LineList,
+                topology: wgpu::PrimitiveTopology::TriangleList,
                 cull_mode: None,
                 ..Default::default()
             },
-            // The pass carries a depth attachment, so the pipeline must declare
-            // a compatible one; Always + no write keeps the lines on top, as
-            // the canvas strokes the axes over everything.
+            // Retain mesh depth while hiding lines behind solid surfaces.
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: wgpu::TextureFormat::Depth32Float,
                 depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Always),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
