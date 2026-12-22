@@ -14,10 +14,23 @@ function App() {
   cleanup(appState.dispose);
 
   return (
-    <View class="flex-1 bg-background" testID="app-shell" style={{ flexDirection: "column" }}>
+    <View
+      class="flex-1 bg-background"
+      testID="app-shell"
+      style={{ flexDirection: "column" }}
+    >
       <TopBar />
       <View class="flex-1 flex-row">
-        <DropZone target="viewport" testID="dropzone" onDrop={(event) => appState.files.drop(event.uris, { kind: "tab", id: appState.tabs.activeId() })}>
+        <DropZone
+          target="viewport"
+          testID="dropzone"
+          onDrop={(event) =>
+            appState.files.drop(event.uris, {
+              kind: "tab",
+              id: appState.tabs.activeId(),
+            })
+          }
+        >
           <If when={appState.tabs.active()} else={<EmptyState />}>
             {() => <Viewport doc={requireDoc} />}
           </If>

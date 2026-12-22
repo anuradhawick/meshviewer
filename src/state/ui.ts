@@ -1,4 +1,4 @@
-import { signal } from "nsh";
+import { computed, signal } from "nsh";
 
 export type DropTarget = "viewport" | "tabs" | `tab:${string}`;
 
@@ -16,6 +16,8 @@ export function UiState() {
 
 function StatusState() {
   const message = signal("");
+  const pendingCount = signal(0);
+  const loading = computed(() => pendingCount() !== 0);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function clear() {
@@ -29,7 +31,15 @@ function StatusState() {
     if (text) timer = setTimeout(clear, 6000);
   }
 
-  return { message, show, clear };
+  function startLoading() {
+    pendingCount.update((x) => x + 1);
+  }
+
+  function stopLoading() {
+    pendingCount.update((x) => x - 1);
+  }
+
+  return { message, show, clear, loading, startLoading, stopLoading };
 }
 
 function DragState() {
