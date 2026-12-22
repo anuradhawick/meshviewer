@@ -3,50 +3,59 @@ import { signal } from "nsh";
 export type DropTarget = "viewport" | "tabs" | `tab:${string}`;
 
 export function UiState() {
-  const message = signal("");
-  const target = signal<DropTarget | null>(null);
-  const dragging = signal(false);
-  let dragEndTimer: ReturnType<typeof setTimeout> | undefined;
-  function clearDrag() {
-    clearTimeout(dragEndTimer);
-    dragEndTimer = undefined;
-    target.set(null);
-    dragging.set(false);
+  const status = StatusState();
+  const drag = DragState();
+
+  function dispose() {
+    status.clear();
+    drag.clear();
   }
-  let statusTimer: ReturnType<typeof setTimeout> | undefined;
-  function clearStatus() {
-    clearTimeout(statusTimer);
-    statusTimer = undefined;
+
+  return { status, drag, dispose };
+}
+
+function StatusState() {
+  const message = signal("");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function clear() {
+    clearTimeout(timer);
     message.set("");
   }
-  return {
-    status: {
-      message: () => message(),
-      clear: clearStatus,
-      show(text: string) {
-        clearStatus();
-        message.set(text);
-        if (text) statusTimer = setTimeout(clearStatus, 6000);
-      },
-    },
-    drag: {
-      active: () => dragging(),
-      target: () => target(),
-      enter(next: DropTarget) {
-        clearTimeout(dragEndTimer);
-        dragEndTimer = undefined;
-        dragging.set(true);
-        target.set(next);
-      },
-      leave(previous: DropTarget) {
-        if (target() !== previous) return;
-        target.set(null);
-        // Native destinations send leave before enter. Keep feedback mounted
-        // during that handoff; an unmatched leave ends it on the next turn.
-        dragEndTimer = setTimeout(clearDrag, 0);
-      },
-      clear: clearDrag,
-    },
-    dispose() { clearStatus(); clearDrag(); },
-  };
+
+  function show(text: string) {
+    clear();
+    message.set(text);
+    if (text) timer = setTimeout(clear, 6000);
+  }
+
+  return { message, show, clear };
+}
+
+function DragState() {
+  const active = signal(false);
+  const target = signal<DropTarget | null>(null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function clear() {
+    clearTimeout(timer);
+    target.set(null);
+    active.set(false);
+  }
+
+  function enter(next: DropTarget) {
+    clearTimeout(timer);
+    active.set(true);
+    target.set(next);
+  }
+
+  function leave(previous: DropTarget) {
+    if (target() !== previous) return;
+    target.set(null);
+    // Native destinations send leave before enter. End feedback next turn
+    // unless the next destination cancels this timer in enter().
+    timer = setTimeout(clear, 0);
+  }
+
+  return { active, target, enter, leave, clear };
 }
