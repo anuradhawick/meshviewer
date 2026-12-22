@@ -1,4 +1,5 @@
-// Mesh Viewer — a simple multi-tab viewer for common mesh formats (OBJ, STL, PLY, GLB, OFF).
+// Mesh Viewer — a simple multi-tab viewer for common mesh formats
+// (OBJ, STL, 3MF, PLY, GLB, OFF, STEP).
 
 import { cleanup, mount, View } from "nsh";
 import { DropZone } from "./src/components/DropZone";
@@ -14,11 +15,7 @@ function App() {
   cleanup(appState.dispose);
 
   return (
-    <View
-      class="flex-1 bg-background"
-      testID="app-shell"
-      style={{ flexDirection: "column" }}
-    >
+    <View class="flex-1 flex-col bg-background" testID="app-shell">
       <TopBar />
       <View class="flex-1 flex-row">
         <DropZone
@@ -32,21 +29,16 @@ function App() {
           }
         >
           <If when={appState.tabs.active()} else={<EmptyState />}>
-            {() => <Viewport doc={requireDoc} />}
+            {(doc) => <Viewport doc={doc} />}
           </If>
         </DropZone>
         <If when={appState.tabs.active()}>
-          {() => <Sidebar doc={requireDoc} />}
+          {(doc) => <Sidebar doc={doc} />}
         </If>
       </View>
       <StatusBar />
     </View>
   );
-}
-
-/** The active document, for components that only render while one exists. */
-function requireDoc() {
-  return appState.tabs.active()!;
 }
 
 mount(App);
