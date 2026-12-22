@@ -105,7 +105,11 @@ nsh check      # TypeScript + Rust type checks
 nsh test       # headless app tests
 ```
 
-### Layout
+#On Linux, if `nsh run` reports “OS file watch limit reached”, raise the per-user
+inotify watch limit with `sudo sysctl -w fs.inotify.max_user_watches=524288`, then restart it.
+NSH recursively watches the project, including generated Rust build directories.
+
+## Layout
 
 | File | What it is |
 | --- | --- |
@@ -118,7 +122,6 @@ nsh test       # headless app tests
 | `src/state/` | Tabs and mesh lifetimes, theme/recents preferences, transient UI state, shared file actions |
 | `src/palette.ts` | Theme colours and the shared control looks (switch, chip, button, tab, tooltip) |
 | `src/components/` | UI components: two file drop zones, tab bar, viewport, side panel, controls |
-| `src/testFixtures.ts` | Generated base64 fixtures for tests |
 | `web/` | The single-page website (see below) |
 
 ## Website
