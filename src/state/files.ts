@@ -43,36 +43,36 @@ export function FileActions(
     if (destination.kind === "tab" && tabs.addMeshes(destination.id, sources)) {
       const triangles = sources.reduce((sum, source) => sum + triCount(source.mesh), 0);
       status.show(`Added ${sources.length} mesh${sources.length === 1 ? "" : "es"} to the view — ${triangles.toLocaleString()} triangles more`);
-      sources.forEach(({ path }) => { void preferences.remember(path); });
+      for (const { path } of sources) void preferences.remember(path);
     }
   }
 
-  return {
-    open,
-    drop(uris: readonly string[], destination: FileDestination) {
-      const paths = uris.filter((uri) => uri.startsWith("file://")).map((uri) => {
-        try { return decodeURIComponent(uri.slice(7)); } catch { return uri.slice(7); }
-      });
-      return open(paths, destination);
-    },
-    async pick(destination: FileDestination = { kind: "new-tabs" }) {
-      try {
-        const paths = await MeshNative.pickFiles();
-        if (destination.kind === "tab") return await open(paths, destination);
-        // Preserve Open's existing-tab behaviour; drops and recents allow copies.
-        for (const input of paths) {
-          const path = normalize(input);
-          const existing = tabs.items().find((doc) => doc.objects().some((object) => object.path === path));
-          if (existing) {
-            tabs.select(existing.id);
-            void preferences.remember(path);
-          } else {
-            await open([path]);
-          }
+  function drop(uris: readonly string[], destination: FileDestination) {
+    const paths = uris.filter((uri) => uri.startsWith("file://")).map((uri) => {
+      try { return decodeURIComponent(uri.slice(7)); } catch { return uri.slice(7); }
+    });
+    return open(paths, destination);
+  }
+
+  async function pick(destination: FileDestination = { kind: "new-tabs" }) {
+    try {
+      const paths = await MeshNative.pickFiles();
+      if (destination.kind === "tab") return await open(paths, destination);
+      // Preserve Open's existing-tab behaviour; drops and recents allow copies.
+      for (const input of paths) {
+        const path = normalize(input);
+        const existing = tabs.items().find((doc) => doc.objects().some((object) => object.path === path));
+        if (existing) {
+          tabs.select(existing.id);
+          void preferences.remember(path);
+        } else {
+          await open([path]);
         }
-      } catch (error) {
-        status.show(`Could not open file picker: ${errorMessage(error)}`);
       }
-    },
-  };
+    } catch (error) {
+      status.show(`Could not open file picker: ${errorMessage(error)}`);
+    }
+  }
+
+  return { open, drop, pick };
 }

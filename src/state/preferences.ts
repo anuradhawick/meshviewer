@@ -23,63 +23,64 @@ export function PreferencesState(report: (message: string) => void) {
   let initialized: Promise<void> | null = null;
   let recentsLoaded: Promise<void> | null = null;
 
-  function loadRecents(): Promise<void> {
-    if (recentsLoaded) return recentsLoaded;
-    recentsLoaded = Storage.getItem(RECENTS_KEY)
-      .then((raw) => {
-        let saved: unknown = [];
-        try {
-          saved = raw ? JSON.parse(raw) : [];
-        } catch {
-          /* ignore malformed history */
-        }
-        recents.set(uniqueStls(saved));
-      })
-      .catch((error) => {
-        recentsLoaded = null;
-        throw error;
-      });
-    return recentsLoaded;
+  // Share one storage read across callers; allow a retry if it fails.
+  function loadRecents() {
+    return recentsLoaded ??= Storage.getItem(RECENTS_KEY).then((raw) => {
+      let saved: unknown = [];
+      try { saved = raw ? JSON.parse(raw) : []; } catch { /* Ignore malformed history. */ }
+      recents.set(uniqueStls(saved));
+    }).catch((error) => {
+      recentsLoaded = null;
+      throw error;
+    });
   }
 
-  return {
-    theme: colorScheme,
-    recents: (): readonly string[] => recents(),
-    init(): Promise<void> {
-      if (initialized) return initialized;
-      const appearance = Storage.getItem(THEME_KEY)
-        .then((theme) => {
-          if (!themeChosen && (theme === "light" || theme === "dark"))
-            setColorScheme(theme);
-        })
-        .catch(() => report("Could not restore appearance preference"));
-      const history = loadRecents().catch(() =>
-        report("Could not restore recent files"),
-      );
-      const cleanup = Storage.removeItem("meshviewer.view-settings").catch(() =>
-        report("Could not remove obsolete view preferences"),
-      );
-      initialized = Promise.all([appearance, history, cleanup]).then(() => {});
-      return initialized;
-    },
-    toggleTheme() {
-      themeChosen = true;
-      const next = colorScheme() === "dark" ? "light" : "dark";
-      setColorScheme(next);
-      void Storage.setItem(THEME_KEY, next).catch(() =>
-        report("Could not save appearance preference"),
-      );
-    },
-    async remember(path: string): Promise<void> {
-      if (!isAbsolute(path) || !/\.stl$/i.test(path)) return;
-      try {
-        await loadRecents();
-        const next = uniqueStls([normalize(path), ...recents()]);
-        recents.set(next);
-        await Storage.setItem(RECENTS_KEY, JSON.stringify(next));
-      } catch {
-        report("Could not save recent files");
-      }
-    },
-  };
+  async function restoreTheme() {
+    try {
+      const theme = await Storage.getItem(THEME_KEY);
+      if (!themeChosen && (theme === "light" || theme === "dark")) setColorScheme(theme);
+    } catch {
+      report("Could not restore appearance preference");
+    }
+  }
+
+  async function restoreRecents() {
+    try { await loadRecents(); }
+    catch { report("Could not restore recent files"); }
+  }
+
+  async function removeObsoletePreferences() {
+    try { await Storage.removeItem("meshviewer.view-settings"); }
+    catch { report("Could not remove obsolete view preferences"); }
+  }
+
+  async function restore() {
+    await Promise.all([restoreTheme(), restoreRecents(), removeObsoletePreferences()]);
+  }
+
+  function init() {
+    return initialized ??= restore();
+  }
+
+  async function toggleTheme() {
+    themeChosen = true;
+    const next = colorScheme() === "dark" ? "light" : "dark";
+    setColorScheme(next);
+    try { await Storage.setItem(THEME_KEY, next); }
+    catch { report("Could not save appearance preference"); }
+  }
+
+  async function remember(path: string) {
+    if (!isAbsolute(path) || !/\.stl$/i.test(path)) return;
+    try {
+      await loadRecents();
+      const next = uniqueStls([normalize(path), ...recents()]);
+      recents.set(next);
+      await Storage.setItem(RECENTS_KEY, JSON.stringify(next));
+    } catch {
+      report("Could not save recent files");
+    }
+  }
+
+  return { theme: colorScheme, recents, init, toggleTheme, remember };
 }

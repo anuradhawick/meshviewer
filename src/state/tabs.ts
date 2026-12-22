@@ -42,117 +42,124 @@ function sceneObject({ mesh, path }: MeshSource): SceneObject {
   return object;
 }
 
+function release(object: SceneObject) {
+  MeshNative.dropMesh(String(object.id));
+}
+
 function Document(sources: MeshSource[]) {
+  const id = randomUUID();
   const objects = signal(sources.map(sceneObject));
   const camera = signal<Camera>({ ...DEFAULT_CAMERA });
-  const release = (object: SceneObject) =>
-    MeshNative.dropMesh(String(object.id));
-  return {
-    id: randomUUID(),
-    name: computed(() => {
-      const list = objects();
-      return list.length === 0
-        ? "Empty"
-        : list[0].name + (list.length > 1 ? ` +${list.length - 1}` : "");
-    }),
-    objects: () => objects(),
-    camera,
-    flags: signal<ViewFlags>({ ...DEFAULT_FLAGS }),
-    resetView: () => camera.set({ ...DEFAULT_CAMERA }),
-    add: (sources: MeshSource[]) =>
-      objects.update((list) => [...list, ...sources.map(sceneObject)]),
-    setColor: (id: number, color: string) =>
-      objects.update((list) =>
-        list.map((object) =>
-          object.id === id ? { ...object, color } : object,
-        ),
-      ),
-    remove(id: number) {
-      const object = objects().find((object) => object.id === id);
-      if (!object) return;
-      release(object);
-      objects.update((list) => list.filter((object) => object.id !== id));
-    },
-    dispose: () => objects().forEach(release),
-  };
+  const flags = signal<ViewFlags>({ ...DEFAULT_FLAGS });
+  const name = computed(() => {
+    const list = objects();
+    if (!list.length) return "Empty";
+    return list[0].name + (list.length > 1 ? ` +${list.length - 1}` : "");
+  });
+
+  function resetView() {
+    camera.set({ ...DEFAULT_CAMERA });
+  }
+
+  function add(sources: MeshSource[]) {
+    objects.update((list) => [...list, ...sources.map(sceneObject)]);
+  }
+
+  function setColor(id: number, color: string) {
+    objects.update((list) => list.map((object) => object.id === id ? { ...object, color } : object));
+  }
+
+  function remove(id: number) {
+    const object = objects().find((object) => object.id === id);
+    if (!object) return;
+    release(object);
+    objects.update((list) => list.filter((object) => object.id !== id));
+  }
+
+  function dispose() {
+    objects().forEach(release);
+  }
+
+  return { id, name, objects, camera, flags, resetView, add, setColor, remove, dispose };
 }
 
 export function TabsState() {
-  const documents = signal<ReturnType<typeof Document>[]>([]);
+  const items = signal<ReturnType<typeof Document>[]>([]);
   const activeId = signal<string | null>(null);
-  const active = computed<TabDoc | null>(
-    () => documents().find((doc) => doc.id === activeId()) ?? null,
-  );
+  const active = computed<TabDoc | null>(() => find(activeId()));
+
+  function find(id: string | null) {
+    return items().find((doc) => doc.id === id) ?? null;
+  }
+
   function create(sources: MeshSource[] = []) {
     const doc = Document(sources);
-    documents.update((list) => [...list, doc]);
+    items.update((list) => [...list, doc]);
     activeId.set(doc.id);
     return doc.id;
   }
-  // Close every tab before / after the given one, keeping the anchor. If the
-  // active tab was among the closed ones, the anchor takes its place.
-  function closeRange(
-    id: string,
-    closes: (index: number, anchor: number) => boolean,
-  ) {
-    const list = documents();
+
+  function select(id: string) {
+    if (find(id)) activeId.set(id);
+  }
+
+  function addMeshes(id: string | null, sources: MeshSource[]): boolean {
+    if (!sources.length) return false;
+    if (id === null) {
+      create(sources);
+      return true;
+    }
+    const doc = find(id);
+    if (!doc) return false; // The destination closed while loading.
+    doc.add(sources);
+    activeId.set(id);
+    return true;
+  }
+
+  function setObjectColor(id: string, objectId: number, color: string) {
+    find(id)?.setColor(objectId, color);
+  }
+
+  function removeObject(id: string, objectId: number) {
+    find(id)?.remove(objectId);
+  }
+
+  function close(id: string) {
+    const doc = find(id);
+    if (!doc) return;
+    doc.dispose();
+    items.update((list) => list.filter((doc) => doc.id !== id));
+    if (activeId() === id) activeId.set(items().at(-1)?.id ?? null);
+  }
+
+  function closeAll() {
+    items().forEach((doc) => doc.dispose());
+    items.set([]);
+    activeId.set(null);
+  }
+
+  // Keep the anchor selected when its active neighbour is closed.
+  function closeRange(id: string, side: "left" | "right") {
+    const list = items();
     const anchor = list.findIndex((doc) => doc.id === id);
     if (anchor < 0) return;
-    const closing = list.filter((_, index) => closes(index, anchor));
-    if (!closing.length) return;
+    const closing = side === "left" ? list.slice(0, anchor) : list.slice(anchor + 1);
     closing.forEach((doc) => doc.dispose());
-    documents.update((list) => list.filter((doc) => !closing.includes(doc)));
+    items.set(side === "left" ? list.slice(anchor) : list.slice(0, anchor + 1));
     if (closing.some((doc) => doc.id === activeId())) activeId.set(id);
   }
+
+  function closeLeft(id: string) {
+    closeRange(id, "left");
+  }
+
+  function closeRight(id: string) {
+    closeRange(id, "right");
+  }
+
   return {
-    items: (): readonly TabDoc[] => documents(),
-    activeId: () => activeId(),
-    active,
-    create,
-    select(id: string) {
-      if (documents().some((doc) => doc.id === id)) activeId.set(id);
-    },
-    addMeshes(id: string | null, sources: MeshSource[]): boolean {
-      if (!sources.length) return false;
-      if (id === null) {
-        create(sources);
-        return true;
-      }
-      const doc = documents().find((doc) => doc.id === id);
-      if (!doc) return false; // it closed while the files were loading; nothing was uploaded
-      doc.add(sources);
-      activeId.set(id);
-      return true;
-    },
-    setObjectColor: (id: string, objectId: number, color: string) =>
-      documents()
-        .find((doc) => doc.id === id)
-        ?.setColor(objectId, color),
-    removeObject: (id: string, objectId: number) =>
-      documents()
-        .find((doc) => doc.id === id)
-        ?.remove(objectId),
-    close(id: string) {
-      const doc = documents().find((doc) => doc.id === id);
-      if (!doc) return;
-      doc.dispose();
-      documents.update((list) => list.filter((doc) => doc.id !== id));
-      if (activeId() === id) activeId.set(documents().at(-1)?.id ?? null);
-    },
-    closeAll: () => {
-      const list = documents();
-      list.forEach((doc) => doc.dispose());
-      documents.set([]);
-      activeId.set(null);
-    },
-    closeLeft: (id: string) =>
-      closeRange(id, (index, anchor) => index < anchor),
-    closeRight: (id: string) =>
-      closeRange(id, (index, anchor) => index > anchor),
-    dispose() {
-      documents().forEach((doc) => doc.dispose());
-      documents.set([]);
-      activeId.set(null);
-    },
+    items, activeId, active, create, select, addMeshes,
+    setObjectColor, removeObject, close, closeAll, closeLeft, closeRight,
+    dispose: closeAll,
   };
 }

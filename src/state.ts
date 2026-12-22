@@ -15,25 +15,27 @@ export function State() {
   const tabs = TabsState();
   const files = FileActions(tabs, preferences, ui.status);
   let started = false;
-  return {
-    tabs,
-    preferences,
-    ui,
-    files,
-    init() {
-      if (!started) {
-        started = true;
-        tabs.create();
-        // Files the system opens with the app (double-click, Open With, CLI args)
-        // arrive here as absolute paths, launch arguments included. Every launch is
-        // its own process and window (no singleInstance), so windows can sit side
-        // by side; each window has its own tabs.
-        Application.on("openFiles", ({ paths }) => { void files.open(paths, { kind: "new-tabs" }); });
-      }
-      return preferences.init();
-    },
-    dispose() { tabs.dispose(); ui.dispose(); started = false; },
-  };
+  function onOpenFiles({ paths }: { paths: string[] }) {
+    void files.open(paths, { kind: "new-tabs" });
+  }
+
+  function init() {
+    if (!started) {
+      started = true;
+      tabs.create();
+      // Desktop launch arguments and Open With requests arrive as file paths.
+      Application.on("openFiles", onOpenFiles);
+    }
+    return preferences.init();
+  }
+
+  function dispose() {
+    tabs.dispose();
+    ui.dispose();
+    started = false;
+  }
+
+  return { tabs, preferences, ui, files, init, dispose };
 }
 
 export const appState = State();
