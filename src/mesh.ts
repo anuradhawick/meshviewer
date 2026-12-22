@@ -15,6 +15,9 @@ export interface Mesh {
   colors?: Float32Array;
   /** Triangle vertex indices; absent means the positions are a triangle soup. */
   indices?: Uint32Array;
+  /** Per-face unit normals, xyz triples — the renderer's cache, filled on the
+   * first frame so later frames skip the cross product. Absent until then. */
+  faceNormals?: Float32Array;
 }
 
 /** Triangle count of a mesh: indexed faces, or positions as a triangle soup. */

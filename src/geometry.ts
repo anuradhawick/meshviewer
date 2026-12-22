@@ -31,6 +31,30 @@ export function boundsOf(positions: Float32Array): Bounds {
   return { center, radius: Math.sqrt(radiusSq) || 1, size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]] };
 }
 
+/** Unit face normals for every face, computed once per mesh (the renderer caches them on it). */
+export function faceNormalsOf(positions: Float32Array, indices: Uint32Array | undefined): Float32Array {
+  const n = positions.length / 3;
+  const f = indices ? indices.length / 3 : n / 3;
+  const out = new Float32Array(f * 3);
+  for (let i = 0; i < f; i++) {
+    const a = indices ? indices[i * 3] : i * 3;
+    const b = indices ? indices[i * 3 + 1] : i * 3 + 1;
+    const c = indices ? indices[i * 3 + 2] : i * 3 + 2;
+    const e1: V3 = [positions[b * 3] - positions[a * 3], positions[b * 3 + 1] - positions[a * 3 + 1], positions[b * 3 + 2] - positions[a * 3 + 2]];
+    const e2: V3 = [positions[c * 3] - positions[a * 3], positions[c * 3 + 1] - positions[a * 3 + 1], positions[c * 3 + 2] - positions[a * 3 + 2]];
+    const nrm: V3 = [
+      e1[1] * e2[2] - e1[2] * e2[1],
+      e1[2] * e2[0] - e1[0] * e2[2],
+      e1[0] * e2[1] - e1[1] * e2[0],
+    ];
+    const len = Math.hypot(nrm[0], nrm[1], nrm[2]) || 1;
+    out[i * 3] = nrm[0] / len;
+    out[i * 3 + 1] = nrm[1] / len;
+    out[i * 3 + 2] = nrm[2] / len;
+  }
+  return out;
+}
+
 /** Unit face normal of triangle (a, b, c); indices into the position buffer. */
 export function faceNormal(pos: Float32Array, a: number, b: number, c: number): V3 {
   const ax = pos[a * 3], ay = pos[a * 3 + 1], az = pos[a * 3 + 2];

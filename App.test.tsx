@@ -93,6 +93,18 @@ test("drops on the viewport add objects to the active view", async () => {
   expect(app.texts()).not.toContain("Rotate (degrees)");
 });
 
+test("the × on an object row removes that object from the view", async () => {
+  const app = await open("./App.tsx", { platform: "linux" });
+  await app.dropFiles("dropzone", [fixturePath("cube.obj"), fixturePath("colors.ply")]);
+  await app.waitUntil(() => app.texts().includes("Objects (2)"), { timeout: 3000 });
+  await app.press("id:remove-object-1");
+  await app.waitUntil(() => app.texts().includes("Objects (1)"), { timeout: 3000 });
+  expect(app.texts()).toContain("8 vertices · 12 triangles");
+  await app.press("id:remove-object-2");
+  await app.waitUntil(() => app.texts().includes("Empty"), { timeout: 3000 });
+  expect(app.texts()).toContain("0 vertices · 0 triangles");
+});
+
 test("drops on the tab strip open new tabs", async () => {
   const app = await open("./App.tsx", { platform: "linux" });
   await app.dropFiles("id:tabstrip", [fixturePath("cube.obj"), fixturePath("cube.stl")]);

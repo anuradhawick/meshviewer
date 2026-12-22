@@ -9,11 +9,12 @@
 // objects; files dropped on the tab strip open as their own tabs.
 
 import { type Signal, Picker, Storage, colorScheme, setColorScheme, computed, signal } from "nsh";
+import { MeshNative } from "mesh-native";
 import { type Mesh, MESH_EXTENSIONS, triCount } from "./mesh";
 import { type SceneObject, newSceneObjectId, randomObjectColor } from "./scene";
 import { type Camera, DEFAULT_CAMERA } from "./camera";
 import { type ViewFlags, DEFAULT_FLAGS } from "./render";
-import { loadMeshAt, parseMeshBytes } from "./io";
+import { bytesOf, loadMeshAt, parseMeshBytes } from "./io";
 
 export interface TabDoc {
   id: number;
@@ -48,7 +49,11 @@ function docLabel(objects: SceneObject[]): string {
 
 /** A scene object for a parsed mesh: fresh id, a distinct-by-default colour. */
 function sceneObject(mesh: Mesh, path: string | null, size: number): SceneObject {
-  return { id: newSceneObjectId(), name: mesh.name, color: randomObjectColor(), mesh, path, size };
+  const object: SceneObject = { id: newSceneObjectId(), name: mesh.name, color: randomObjectColor(), mesh, path, size };
+  // The GPU viewport reads the mesh from the native store, by the object's id:
+  // the bytes cross once, here — never per frame.
+  MeshNative.putMesh(String(object.id), bytesOf(mesh.positions), bytesOf(mesh.colors), bytesOf(mesh.indices));
+  return object;
 }
 
 /** A document over a list of objects, with its own camera and flags. */
@@ -215,7 +220,23 @@ export function setObjectColor(docId: number, objectId: number, color: string): 
   docs.set(docs().map((d) => (d.id === docId ? { ...d, objects: d.objects.map((o) => (o.id === objectId ? { ...o, color } : o)) } : d)));
 }
 
+/**
+ * Remove one object from its view. A fresh doc id: the tab label keys off the
+ * name, and a keyed Each child is not re-run for a replaced object under the
+ * same key — under the old id the tab would keep the old label.
+ */
+export function removeObject(docId: number, objectId: number): void {
+  const cur = docs().find((d) => d.id === docId);
+  if (!cur) return;
+  const objects = cur.objects.filter((o) => o.id !== objectId);
+  MeshNative.dropMesh(String(objectId));
+  const nid = nextId++;
+  docs.set(docs().map((d) => (d.id === docId ? { ...d, id: nid, name: docLabel(objects), objects } : d)));
+  if (activeId() === docId) activeId.set(nid);
+}
+
 export function closeDoc(id: number): void {
+  docs().find((d) => d.id === id)?.objects.forEach((o) => MeshNative.dropMesh(String(o.id)));
   const remaining = docs().filter((d) => d.id !== id);
   docs.set(remaining);
   if (activeId() === id) activeId.set(remaining.length ? remaining[remaining.length - 1].id : null);

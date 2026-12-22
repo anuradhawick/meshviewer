@@ -1,8 +1,9 @@
 // UI components: tab bar, 3D viewport, side panel and small controls.
 
-import { type CanvasRenderingContext2D, Canvas, Image, type ImageAsset, Text, View, colorScheme } from "nsh";
-import { ColorField, ColorPicker, ColorSlider, ColorSwatch, Switch, Tab, Tabs, Tooltip } from "nsh/base";
+import { type CanvasRenderingContext2D, Canvas, Image, type ImageAsset, Text, View, colorScheme, gpuView, signal } from "nsh";
+import { ColorField, ColorPicker, ColorSlider, ColorSwatch, Popover, Switch, Tab, Tabs, Tooltip } from "nsh/base";
 import addIcon from "./icons/add.svg";
+import closeIcon from "./icons/close.svg";
 import darkIcon from "./icons/dark_mode.svg";
 import folderIcon from "./icons/folder_open.svg";
 import layersIcon from "./icons/layers.svg";
@@ -14,6 +15,7 @@ import {
   type ViewFlags,
   renderScene,
   renderGizmo,
+  sceneFrame,
 } from "./render";
 import { triCount } from "./mesh";
 import { type SceneObject } from "./scene";
@@ -29,6 +31,7 @@ import {
   newEmptyDoc,
   openDroppedAsTabs,
   openPicked,
+  removeObject,
   selectDoc,
   setObjectColor,
   statusMsg,
@@ -119,6 +122,54 @@ export function IconButton(props: { label: string; icon: ImageAsset; onPress: ()
 
 // ---------------------------------------------------------------- viewport
 
+/**
+ * The GPU viewport: the app's own native renderer (`mesh/scene`, mesh-native's
+ * gpu.rs), drawn off the JS thread — the meshes reach it through the native
+ * store (state.ts puts one per object), the camera and flags ride as props.
+ * It takes the solid display mode; the canvas path takes wire and both (the
+ * mesh's own edges are CPU work for now), and it is the canvas that answers
+ * when the device has no GPU (a GPU view draws nothing of its own without
+ * one — the viewport would then be blank, so the canvas stays the safe default
+ * wherever a GPU is not promised).
+ */
+interface GpuSceneProps {
+  meshes: { id: string; color: string }[];
+  yaw: number;
+  pitch: number;
+  zoom: number;
+  panX: number;
+  panY: number;
+  center: number[];
+  radius: number;
+  planeExtent: number;
+  lighting: number;
+  colour: number;
+  cull: boolean;
+  axes: boolean;
+  plane: boolean;
+  palette: Record<string, string>;
+}
+const GpuScene = gpuView<GpuSceneProps, { frame: { n: number; t: number } }>("mesh/scene", {
+  props: [
+    "meshes",
+    "yaw",
+    "pitch",
+    "zoom",
+    "panX",
+    "panY",
+    "center",
+    "radius",
+    "planeExtent",
+    "lighting",
+    "colour",
+    "cull",
+    "axes",
+    "plane",
+    "palette",
+  ],
+  events: ["frame"],
+});
+
 export function Viewport(props: { doc: () => TabDoc }) {
   // Drag state: the last pointer position, and whether this drag pans (Shift or
   // Alt held at press — the mode is latched for the whole drag, so pressing an
@@ -180,6 +231,16 @@ export function Viewport(props: { doc: () => TabDoc }) {
     renderGizmo(cx, s.width, s.height, props.doc().camera(), palette());
   };
 
+  // The GPU viewport draws the solid display mode; the canvas takes wire and
+  // both (the mesh's edges are CPU work for now) and every no-GPU device.
+  // The doc must be read through the accessor where it is used (props.doc()):
+  // a component body runs once, so a body-level `const doc = activeDoc()`
+  // snapshots the doc and its objects array for the life of the component —
+  // the GPU renderer's `meshes` prop would then never change (the × removal
+  // wrote a fresh doc, but no binding followed it). Prop expressions that
+  // call the accessor are bindings that update natively.
+  const doc = props.doc;
+
   return (
     <View
       class="flex-1"
@@ -194,7 +255,43 @@ export function Viewport(props: { doc: () => TabDoc }) {
       onResponderTerminationRequest={() => false}
       onWheel={zoomAt}
     >
-      <Canvas draw={draw} style={{ flex: 1 }} />
+      {/* The renderer choice is a binding, not a body snapshot: the component
+          body runs once, so a body-level `gpu` const froze the branch and the
+          display toggle (solid ↔ wire) never reached the canvas. `<If>` runs
+          again when the condition's truth changes, swapping the two views. */}
+      <If when={doc()?.flags().display === "solid"}>
+        <GpuScene
+          meshes={doc().objects.map((o) => ({ id: String(o.id), color: o.color }))}
+          yaw={doc().camera().yaw}
+          pitch={doc().camera().pitch}
+          zoom={doc().camera().zoom}
+          panX={doc().camera().panX}
+          panY={doc().camera().panY}
+          center={sceneFrame(doc().objects).center}
+          radius={sceneFrame(doc().objects).radius}
+          planeExtent={sceneFrame(doc().objects).planeExtent}
+          lighting={doc().flags().lighting === "flat" ? 0 : doc().flags().lighting === "twoside" ? 2 : 1}
+          colour={doc().flags().colour === "solid" ? 0 : doc().flags().colour === "normal" ? 1 : 2}
+          cull={doc().flags().cull}
+          axes={doc().flags().axes}
+          plane={doc().flags().plane}
+          palette={{
+            bg: palette().bg,
+            plane: palette().plane,
+            planeEdge: palette().planeEdge,
+            axisX: palette().axisX,
+            axisY: palette().axisY,
+            axisZ: palette().axisZ,
+          }}
+          onLayout={(e) => {
+            size = { width: e.bounds.size.width, height: e.bounds.size.height };
+          }}
+          style={{ flex: 1 }}
+        />
+      </If>
+      <If when={doc()?.flags().display !== "solid"}>
+        <Canvas draw={draw} style={{ flex: 1 }} />
+      </If>
       <View
         style={{ position: "absolute", top: 8, right: 8, width: 96, height: 96 }}
         role="button"
@@ -215,15 +312,12 @@ export function Sidebar(props: { doc: () => TabDoc }) {
   const setFlag = <K extends keyof ViewFlags>(key: K, value: ViewFlags[K]) =>
     doc().flags.update((f) => ({ ...f, [key]: value }));
 
-  const objects = doc().objects;
-  const verts = objects.reduce((s, o) => s + o.mesh.positions.length / 3, 0);
-  const tris = objects.reduce((s, o) => s + triCount(o.mesh), 0);
-
   return (
     <View class="w-64 border-l border-foreground/10 p-3" style={{ flexDirection: "column" }}>
       <Text class="text-sm font-semibold text-foreground">{doc().name}</Text>
       <Text class="text-xs text-muted-foreground">
-        {verts.toLocaleString()} vertices · {tris.toLocaleString()} triangles
+        {doc().objects.reduce((s, o) => s + o.mesh.positions.length / 3, 0).toLocaleString()} vertices ·{" "}
+        {doc().objects.reduce((s, o) => s + triCount(o.mesh), 0).toLocaleString()} triangles
       </Text>
 
       <Section title="Lighting" />
@@ -255,11 +349,11 @@ export function Sidebar(props: { doc: () => TabDoc }) {
       <ToggleRow label="XY plane" checked={doc().flags().plane} onChange={(v) => setFlag("plane", v)} />
       <ToggleRow label="Backface culling" checked={doc().flags().cull} onChange={(v) => setFlag("cull", v)} />
 
-      {objects.length > 0 && (
+      {doc().objects.length > 0 && (
         <>
-          <Section title={`Objects (${objects.length})`} />
-          {objects.map((o) => (
-            <ObjectRow obj={o} onColor={(c) => setObjectColor(doc().id, o.id, c)} />
+          <Section title={`Objects (${doc().objects.length})`} />
+          {doc().objects.map((o) => (
+            <ObjectRow obj={o} onColor={(c) => setObjectColor(doc().id, o.id, c)} onRemove={() => removeObject(doc().id, o.id)} />
           ))}
         </>
       )}
@@ -272,42 +366,51 @@ export function Sidebar(props: { doc: () => TabDoc }) {
 }
 
 /**
- * One object in the view's list: its name and triangle count, and the way to
- * pick its colour — a `ColorPicker` wrapping a hue slider and a hex field,
- * its swatch previewing the colour on the first line.
+ * One object in the view's list: a name row (colour swatch opening the
+ * colour popup, name, triangle count, remove) — one control per line, every
+ * group flush with the row edges. The popup holds the hue slider with the hex
+ * editor below it.
  */
-function ObjectRow(props: { obj: SceneObject; onColor: (color: string) => void }) {
+function ObjectRow(props: { obj: SceneObject; onColor: (color: string) => void; onRemove: () => void }) {
   const o = props.obj;
+  const open = signal(false);
+  const tip = tooltipLook();
   return (
-    <View class="py-1">
-      <ColorPicker
-        value={o.color}
-        onChange={(e) => props.onColor(e.value)}
-        class="flex-col gap-2"
-        style={{ minWidth: 0 }}
-      >
-        <View class="flex-row items-center gap-2">
-          <ColorSwatch class="size-4 rounded-(--radius)" />
-          <Text class="flex-1 text-sm text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis", minWidth: 0 }}>{o.name}</Text>
-          <Text class="text-xs text-muted-foreground">{triCount(o.mesh).toLocaleString()} tris</Text>
-        </View>
-        <View class="flex-row items-center gap-2">
-          <ColorSlider
-            colorSpace="hsb"
-            channel="hue"
-            fillThumb
-            class="h-6 flex-1 px-2"
-            trackClass="h-2 rounded-full"
-            thumbClass="size-4 rounded-full border-2 border-background shadow-sm"
-            accessibilityLabel={`${o.name} hue`}
-          />
-          <ColorField
-            class="w-24 border border-foreground/20 rounded-(--radius) px-1 py-0.5 text-xs text-foreground"
-            accessibilityLabel={`${o.name} hex`}
-          />
-        </View>
-      </ColorPicker>
-    </View>
+    <ColorPicker value={o.color} onChange={(e) => props.onColor(e.value)} style={{ minWidth: 0 }}>
+      <View class="flex-row items-center gap-2 py-1">
+        <Popover
+          open={open()}
+          onOpenChange={({ open: next }) => open.set(next)}
+          popupClass={tip.bubble}
+          trigger={
+            <View role="button" onPress={() => open.set(!open())} accessibilityLabel={`${o.name} colour`} class="rounded-full">
+              <ColorSwatch color={o.color} class="size-4 rounded-full" />
+            </View>
+          }
+        >
+          <View class="flex-col gap-2 p-2" style={{ width: 220 }}>
+            <ColorSlider
+              colorSpace="hsb"
+              channel="hue"
+              fillThumb
+              class="w-full"
+              trackStyle={{ height: 8 }}
+              trackClass="rounded-full"
+              thumbClass="size-4 rounded-full border-2 border-background shadow-sm"
+              thumbStyle={{ height: 16, width: 16 }}
+              accessibilityLabel={`${o.name} hue`}
+            />
+            <ColorField
+              class="w-full border border-foreground/20 rounded-(--radius) px-2 py-1 text-xs text-foreground"
+              accessibilityLabel={`${o.name} hex`}
+            />
+          </View>
+        </Popover>
+        <Text class="flex-1 text-sm text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis", minWidth: 0 }}>{o.name}</Text>
+        <Text class="text-xs text-muted-foreground">{triCount(o.mesh).toLocaleString()} tris</Text>
+        <IconButton label={`Remove ${o.name}`} icon={closeIcon} onPress={props.onRemove} testID={`remove-object-${o.id}`} />
+      </View>
+    </ColorPicker>
   );
 }
 

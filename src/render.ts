@@ -5,17 +5,21 @@
 // functions, no signals.
 //
 // Performance notes (the renderer runs in QuickJS, an interpreter with no JIT):
-// per-frame buffers are module-level scratch arrays grown on demand and reused,
-// so a frame allocates nothing per vertex or per face; the solid colour mode
-// quantises face brightness to a precomputed table per object colour instead of
-// building a CSS colour string per face; the painter's sort is a counting sort
-// over quantised depth. The fit scale is rotation-invariant (it comes from the
-// scene's bounding sphere, not the projected box), so the model keeps a steady
-// size while it orbits and zooming to a point is exact.
+// every loop whose cost scales with the mesh runs in the native `mesh-native`
+// extension — the per-vertex transform (`project`), the per-face cull / light
+// / depth-bucket pass (`collect`), and the bounds scan (`bounds`) — with the
+// JS loops below as the fallback and the only path for the per-face colour
+// modes. The JS side is left with what cannot cross cheaply: the counting
+// sort, the batched path building and the canvas calls themselves. The fit
+// scale is rotation-invariant (it comes from the scene's bounding sphere, not
+// the projected box), so the model keeps a steady size while it orbits and
+// zooming to a point is exact.
 
 import type { CanvasRenderingContext2D } from "nsh";
-import { type Bounds, type V3, boundsOf } from "./geometry";
+import { MeshNative } from "mesh-native";
+import { type Bounds, type V3, boundsOf, faceNormalsOf } from "./geometry";
 import { type Mesh, MESH_EXTENSIONS } from "./mesh";
+import { f32View, u16View, u32View } from "./io";
 import { type SceneObject } from "./scene";
 import { type Camera, fitScale, rotationMatrix } from "./camera";
 
@@ -99,9 +103,6 @@ function depthLevel(d: number): number {
 
 // ---------------------------------------------------------------- scratch
 
-let vScrX = new Float32Array(0); // screen x per vertex
-let vScrY = new Float32Array(0); // screen y per vertex
-let vVz = new Float32Array(0); // view-space z per vertex (towards the viewer)
 let keptTri = new Uint32Array(0); // triangle number, local to its object, per kept face
 let keptObj = new Uint16Array(0); // object index per kept face; objects.length marks the plate
 let keptDepth = new Uint16Array(0); // quantised view depth per kept face: the sort key
@@ -112,12 +113,7 @@ let order = new Uint32Array(0); // kept positions, depth-sorted
 let counts = new Int32Array(DEPTH_LEVELS + 1);
 let planeScr = new Float32Array(8); // the build-plate quad's screen corners
 
-function ensureScratch(nVertices: number, nFaces: number): void {
-  if (vScrX.length < nVertices) {
-    vScrX = new Float32Array(nVertices);
-    vScrY = new Float32Array(nVertices);
-    vVz = new Float32Array(nVertices);
-  }
+function ensureScratch(nFaces: number): void {
   if (keptTri.length < nFaces + 1) {
     keptTri = new Uint32Array(nFaces + 1);
     keptObj = new Uint16Array(nFaces + 1);
@@ -128,12 +124,105 @@ function ensureScratch(nVertices: number, nFaces: number): void {
   }
 }
 
+// ---------------------------------------------------------------- projection
+
+/** One object's projected buffers: screen x/y and view z, per vertex. */
+interface Projected {
+  sx: Float32Array;
+  sy: Float32Array;
+  vz: Float32Array;
+}
+
+let objScr: Projected[] = [];
+let nativeProjectBroken = false;
+let nativeCollectBroken = false;
+let nativeBoundsBroken = false;
+const mScr = new Float32Array(9);
+const cScr = new Float32Array(3);
+const EMPTY_BYTES = new Uint8Array(0);
+
+/** A typed array's raw little-endian bytes, the convention the native calls use. */
+function bytesOf(t: ArrayBufferView): Uint8Array {
+  return new Uint8Array(t.buffer, t.byteOffset, t.byteLength);
+}
+
+/**
+ * Project one object's vertices: centre-normalise, rotate by the camera
+ * matrix, perspective-divide, scale and offset. Native when the extension is
+ * there (the per-vertex transform is the cost that scales with the mesh),
+ * the JS loop below as the fallback.
+ */
+function projectObject(i: number, pos: Float32Array, m: number[], c: V3, invR: number, scale: number, ox: number, oy: number): void {
+  const n = pos.length / 3;
+  if (n === 0) {
+    objScr[i] = { sx: new Float32Array(0), sy: new Float32Array(0), vz: new Float32Array(0) };
+    return;
+  }
+  if (!nativeProjectBroken) {
+    try {
+      for (let k = 0; k < 9; k++) mScr[k] = m[k];
+      cScr[0] = c[0];
+      cScr[1] = c[1];
+      cScr[2] = c[2];
+      const payload = MeshNative.project(bytesOf(pos), bytesOf(mScr), bytesOf(cScr), invR, scale, ox, oy) as unknown as Record<string, Uint8Array | null>;
+      const sx = f32View(payload["sx"]);
+      const sy = f32View(payload["sy"]);
+      const vz = f32View(payload["vz"]);
+      if (sx && sy && vz && sx.length === n) {
+        objScr[i] = { sx, sy, vz };
+        return;
+      }
+    } catch {
+      nativeProjectBroken = true; // one failure is enough: fall back for good
+    }
+  }
+  const prev = objScr[i];
+  const sx = prev && prev.sx.length >= n ? prev.sx : new Float32Array(n);
+  const sy = prev && prev.sy.length >= n ? prev.sy : new Float32Array(n);
+  const vz = prev && prev.vz.length >= n ? prev.vz : new Float32Array(n);
+  const [cxo, cyo, czo] = c;
+  for (let v = 0; v < n; v++) {
+    const x = (pos[v * 3] - cxo) * invR;
+    const y = (pos[v * 3 + 1] - cyo) * invR;
+    const z = (pos[v * 3 + 2] - czo) * invR;
+    const rx = m[0] * x + m[1] * y + m[2] * z;
+    const ry = m[3] * x + m[4] * y + m[5] * z;
+    const rz = m[6] * x + m[7] * y + m[8] * z;
+    const denom = PERSP - rz;
+    const pf = PERSP / (denom > 0.4 ? denom : 0.4);
+    sx[v] = ox + rx * pf * scale;
+    sy[v] = oy - ry * pf * scale;
+    vz[v] = rz;
+  }
+  objScr[i] = { sx, sy, vz };
+}
+
 // ---------------------------------------------------------------- scene cache
 
 // The scene's bounds depend only on the object list: cache them by its identity
 // (a new list means a structural change, so the cache misses once).
 let cacheObjs: SceneObject[] | null = null;
 let cacheBounds: Bounds = { center: [0, 0, 0], radius: 1, size: [0, 0, 0] };
+
+/** One object's bounds: native when the extension is there (a large mesh's
+ * bounds is a per-vertex loop the interpreter must not pay), the JS loop
+ * otherwise. */
+function objectBounds(pos: Float32Array): Bounds {
+  if (!nativeBoundsBroken && pos.length > 0) {
+    try {
+      const p = MeshNative.bounds(bytesOf(pos)) as unknown as Record<string, Uint8Array | null>;
+      const center = f32View(p["center"]);
+      const size = f32View(p["size"]);
+      const radius = f32View(p["radius"]);
+      if (center && size && radius && center.length === 3 && size.length === 3 && radius.length === 1) {
+        return { center: [center[0], center[1], center[2]], radius: radius[0], size: [size[0], size[1], size[2]] };
+      }
+    } catch {
+      nativeBoundsBroken = true; // one failure is enough: fall back for good
+    }
+  }
+  return boundsOf(pos);
+}
 
 /**
  * Union bounds of every object in the scene: objects keep their model-space
@@ -143,10 +232,14 @@ let cacheBounds: Bounds = { center: [0, 0, 0], radius: 1, size: [0, 0, 0] };
 function sceneBounds(objects: SceneObject[]): Bounds {
   if (objects === cacheObjs) return cacheBounds;
   cacheObjs = objects;
+  const bs: Bounds[] = [];
+  for (const o of objects) {
+    if (o.mesh.positions.length > 0) bs.push(objectBounds(o.mesh.positions));
+  }
+  if (bs.length === 0) return { center: [0, 0, 0], radius: 1, size: [0, 0, 0] };
   let min: V3 = [Infinity, Infinity, Infinity];
   let max: V3 = [-Infinity, -Infinity, -Infinity];
-  for (const o of objects) {
-    const b = boundsOf(o.mesh.positions);
+  for (const b of bs) {
     for (let k = 0; k < 3; k++) {
       if (b.center[k] - b.size[k] / 2 < min[k]) min[k] = b.center[k] - b.size[k] / 2;
       if (b.center[k] + b.size[k] / 2 > max[k]) max[k] = b.center[k] + b.size[k] / 2;
@@ -155,8 +248,7 @@ function sceneBounds(objects: SceneObject[]): Bounds {
   const center: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
   // The radius covers every object's farthest corner from the union centre.
   let radiusSq = 0;
-  for (const o of objects) {
-    const b = boundsOf(o.mesh.positions);
+  for (const b of bs) {
     for (let k = 0; k < 3; k++) {
       const lo = b.center[k] - b.size[k] / 2 - center[k];
       const hi = b.center[k] + b.size[k] / 2 - center[k];
@@ -165,6 +257,21 @@ function sceneBounds(objects: SceneObject[]): Bounds {
   }
   cacheBounds = { center, radius: Math.sqrt(radiusSq) || 1, size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]] };
   return cacheBounds;
+}
+
+/**
+ * The scene's frame for the GPU viewport: the union centre, the fit radius and
+ * the build plate's extent — the same values renderScene projects with (the
+ * plate's extent is the farthest bounding-box corner in x or y from the
+ * origin, as renderScene's plate does).
+ */
+export function sceneFrame(objects: SceneObject[]): { center: V3; radius: number; planeExtent: number } {
+  const b = sceneBounds(objects);
+  const planeExtent = Math.max(
+    Math.abs(b.center[0] - b.size[0] / 2), Math.abs(b.center[0] + b.size[0] / 2),
+    Math.abs(b.center[1] - b.size[1] / 2), Math.abs(b.center[1] + b.size[1] / 2),
+  );
+  return { center: b.center, radius: b.radius, planeExtent };
 }
 
 // Solid-mode colour tables, one per object colour, built once per colour string.
@@ -219,7 +326,7 @@ export function renderScene(
     return;
   }
 
-  ensureScratch(totalVerts, totalFaces);
+  ensureScratch(totalFaces);
   const bounds = sceneBounds(objects);
   const [cxo, cyo, czo] = bounds.center;
   const invR = 1 / bounds.radius;
@@ -229,6 +336,21 @@ export function renderScene(
   // Pan folds into the centre: screen = centre + view · scale.
   const ox = w / 2 + camera.panX;
   const oy = h / 2 + camera.panY;
+
+  // A model-space point through the same pipeline as the mesh: centre,
+  // normalise, rotate, perspective-divide. Used for the axes (which pass
+  // through the model origin, not the body's centre) and the build plate.
+  const viewOf = (px: number, py: number, pz: number): [number, number, number] => {
+    const x = (px - cxo) * invR;
+    const y = (py - cyo) * invR;
+    const z = (pz - czo) * invR;
+    const rx = m[0] * x + m[1] * y + m[2] * z;
+    const ry = m[3] * x + m[4] * y + m[5] * z;
+    const rz = m[6] * x + m[7] * y + m[8] * z;
+    const denom = PERSP - rz;
+    const pf = PERSP / (denom > 0.4 ? denom : 0.4);
+    return [ox + rx * pf * scale, oy - ry * pf * scale, rz];
+  };
 
   const solid = flags.colour === "solid";
   const wireBase = rgbString(palette.wire);
@@ -244,54 +366,74 @@ export function renderScene(
   const cull = flags.cull;
   const wantFill = flags.display !== "wire";
   const wantStroke = flags.display !== "solid";
+  // The lighting enum the native collect expects: 0 flat, 1 lambert, 2 two-sided.
+  const lightingCode = flags.lighting === "flat" ? 0 : flags.lighting === "twoside" ? 2 : 1;
   let keptCount = 0;
-  let vOff = 0; // vertex offset of the current object in the scratch
   for (let oi = 0; oi < objects.length; oi++) {
     const mesh = objects[oi].mesh;
     const pos = mesh.positions;
     const n = pos.length / 3;
     if (n === 0) continue;
+    projectObject(oi, pos, m, bounds.center, invR, scale, ox, oy);
+    const sc = objScr[oi];
     const indices = mesh.indices;
     const faceCount = indices ? indices.length / 3 : n / 3;
 
-    // Pass 1: rotate every vertex into view space (+z towards the viewer),
-    // perspective-divide and map to the screen.
-    for (let v = 0; v < n; v++) {
-      const x = (pos[v * 3] - cxo) * invR;
-      const y = (pos[v * 3 + 1] - cyo) * invR;
-      const z = (pos[v * 3 + 2] - czo) * invR;
-      const rx = m[0] * x + m[1] * y + m[2] * z;
-      const ry = m[3] * x + m[4] * y + m[5] * z;
-      const rz = m[6] * x + m[7] * y + m[8] * z;
-      const denom = PERSP - rz;
-      const pf = PERSP / (denom > 0.4 ? denom : 0.4);
-      vScrX[vOff + v] = ox + rx * pf * scale;
-      vScrY[vOff + v] = oy - ry * pf * scale;
-      vVz[vOff + v] = rz;
+    // The solid-colour fast path: cull, light and depth-bucket every face in
+    // one native call. This per-face loop is the cost that scales with the
+    // mesh, so the interpreter must not run it — QuickJS is an interpreter
+    // with no JIT, and a 225k-triangle Benchy spends seconds in it. The reply
+    // is copied into the module-level scratch (a typed-array `set` is a memcpy,
+    // not an element loop); the JS loop below is the fallback and the only
+    // path for the per-face colour modes.
+    if (solid && !nativeCollectBroken) {
+      for (let k = 0; k < 9; k++) mScr[k] = m[k];
+      try {
+        const payload = MeshNative.collect(
+          bytesOf(pos),
+          indices ? bytesOf(indices) : EMPTY_BYTES,
+          bytesOf(sc.sx),
+          bytesOf(sc.sy),
+          bytesOf(sc.vz),
+          bytesOf(mScr),
+          cull,
+          lightingCode,
+          (oi << 6) >>> 0,
+          false,
+        ) as unknown as Record<string, Uint8Array | null>;
+        const triV = u32View(payload["tri"]);
+        const depthV = u16View(payload["depth"]);
+        const fillV = u32View(payload["fill"]);
+        const strokeV = payload["stroke"];
+        if (triV && depthV && fillV && strokeV && triV.length === depthV.length && triV.length === fillV.length && triV.length === strokeV.length) {
+          keptTri.set(triV);
+          keptObj.fill(oi, 0, triV.length);
+          keptDepth.set(depthV);
+          keptFillLevel.set(fillV);
+          keptStrokeLevel.set(strokeV);
+          keptCount += triV.length;
+          continue; // this object's faces are collected; skip the JS loop
+        }
+      } catch {
+        nativeCollectBroken = true; // one failure is enough: fall back for good
+      }
     }
 
-    // Pass 2: collect the visible faces — cull, light, colour, depth-bucket.
+    // Face normals once per mesh, cached on it: later frames read them.
+    const fnorm = mesh.faceNormals ?? (mesh.faceNormals = faceNormalsOf(pos, mesh.indices));
+
     for (let f = 0; f < faceCount; f++) {
-      const a = vOff + (indices ? indices[f * 3] : f * 3);
-      const b = vOff + (indices ? indices[f * 3 + 1] : f * 3 + 1);
-      const c = vOff + (indices ? indices[f * 3 + 2] : f * 3 + 2);
+      const a = indices ? indices[f * 3] : f * 3;
+      const b = indices ? indices[f * 3 + 1] : f * 3 + 1;
+      const c = indices ? indices[f * 3 + 2] : f * 3 + 2;
       // Screen-space winding: with the canvas y-axis pointing down, the outward
       // faces of an outward-CCW-wound mesh (the STL / glTF convention) come out
       // with a negative signed area, so that is the side we keep.
-      const area = (vScrX[b] - vScrX[a]) * (vScrY[c] - vScrY[a]) - (vScrY[b] - vScrY[a]) * (vScrX[c] - vScrX[a]);
+      const area = (sc.sx[b] - sc.sx[a]) * (sc.sy[c] - sc.sy[a]) - (sc.sy[b] - sc.sy[a]) * (sc.sx[c] - sc.sx[a]);
       if (cull && area >= 0) continue;
 
-      // The face normal in view space, from the world-space triangle.
-      const ax = pos[(a - vOff) * 3], ay = pos[(a - vOff) * 3 + 1], az = pos[(a - vOff) * 3 + 2];
-      const bx = pos[(b - vOff) * 3], by = pos[(b - vOff) * 3 + 1], bz = pos[(b - vOff) * 3 + 2];
-      const ccx = pos[(c - vOff) * 3], ccy = pos[(c - vOff) * 3 + 1], ccz = pos[(c - vOff) * 3 + 2];
-      const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
-      const e2x = ccx - ax, e2y = ccy - ay, e2z = ccz - az;
-      let nx = e1y * e2z - e1z * e2y;
-      let ny = e1z * e2x - e1x * e2z;
-      let nz = e1x * e2y - e1y * e2x;
-      const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
-      nx /= len; ny /= len; nz /= len;
+      // The face normal in view space, from the cached world-space one.
+      const nx = fnorm[f * 3], ny = fnorm[f * 3 + 1], nz = fnorm[f * 3 + 2];
       const vnx = m[0] * nx + m[1] * ny + m[2] * nz;
       const vny = m[3] * nx + m[4] * ny + m[5] * nz;
       const vnz = m[6] * nx + m[7] * ny + m[8] * nz;
@@ -302,7 +444,7 @@ export function renderScene(
 
       keptTri[keptCount] = f; // local to its object; emitTri resolves via keptObj
       keptObj[keptCount] = oi;
-      keptDepth[keptCount] = depthLevel((vVz[a] + vVz[b] + vVz[c]) / 3);
+      keptDepth[keptCount] = depthLevel((sc.vz[a] + sc.vz[b] + sc.vz[c]) / 3);
       // Floor the wire brightness so lines stay visible on the dark background
       // even when Lambert lighting darkens back-facing edges.
       keptStrokeLevel[keptCount] = brightLevel(Math.max(bright, 0.5));
@@ -315,9 +457,9 @@ export function renderScene(
           colour = [Math.abs(vnx), Math.abs(vny), Math.abs(vnz)];
         } else if (mesh.colors) {
           colour = [
-            (mesh.colors[(a - vOff) * 3] + mesh.colors[(b - vOff) * 3] + mesh.colors[(c - vOff) * 3]) / 3 * bright,
-            (mesh.colors[(a - vOff) * 3 + 1] + mesh.colors[(b - vOff) * 3 + 1] + mesh.colors[(c - vOff) * 3 + 1]) / 3 * bright,
-            (mesh.colors[(a - vOff) * 3 + 2] + mesh.colors[(b - vOff) * 3 + 2] + mesh.colors[(c - vOff) * 3 + 2]) / 3 * bright,
+            (mesh.colors[a * 3] + mesh.colors[b * 3] + mesh.colors[c * 3]) / 3 * bright,
+            (mesh.colors[a * 3 + 1] + mesh.colors[b * 3 + 1] + mesh.colors[c * 3 + 1]) / 3 * bright,
+            (mesh.colors[a * 3 + 2] + mesh.colors[b * 3 + 2] + mesh.colors[c * 3 + 2]) / 3 * bright,
           ];
         } else {
           const base = rgbString(objects[oi].color);
@@ -327,27 +469,27 @@ export function renderScene(
       }
       keptCount++;
     }
-    vOff += n;
   }
   keptFill.length = keptCount;
 
-  // The XY build plate as one translucent quad, depth-sorted with the mesh.
+  // The XY build plate: symmetric across the model origin, scaled by the
+  // scene's bounding box (the farthest extent in x or y).
   if (flags.plane) {
-    const s = Math.max(bounds.size[0], bounds.size[1]) * 0.75;
-    const corners = [-s, -s, 0, s, -s, 0, s, s, 0, -s, s, 0];
+    const s = Math.max(
+      Math.abs(cxo - bounds.size[0] / 2), Math.abs(cxo + bounds.size[0] / 2),
+      Math.abs(cyo - bounds.size[1] / 2), Math.abs(cyo + bounds.size[1] / 2),
+    );
+    const corners: [number, number][] = [
+      [viewOf(-s, -s, 0)[0], viewOf(-s, -s, 0)[1]],
+      [viewOf(s, -s, 0)[0], viewOf(s, -s, 0)[1]],
+      [viewOf(s, s, 0)[0], viewOf(s, s, 0)[1]],
+      [viewOf(-s, s, 0)[0], viewOf(-s, s, 0)[1]],
+    ];
     let depth = 0;
     for (let i = 0; i < 4; i++) {
-      const x = (corners[i * 3] - cxo) * invR;
-      const y = (corners[i * 3 + 1] - cyo) * invR;
-      const z = (corners[i * 3 + 2] - czo) * invR;
-      const rx = m[0] * x + m[1] * y + m[2] * z;
-      const ry = m[3] * x + m[4] * y + m[5] * z;
-      const rz = m[6] * x + m[7] * y + m[8] * z;
-      const denom = PERSP - rz;
-      const pf = PERSP / (denom > 0.4 ? denom : 0.4);
-      planeScr[i * 2] = ox + rx * pf * scale;
-      planeScr[i * 2 + 1] = oy - ry * pf * scale;
-      depth += rz;
+      planeScr[i * 2] = corners[i][0];
+      planeScr[i * 2 + 1] = corners[i][1];
+      depth += viewOf(i & 1 ? s : -s, i & 2 ? s : -s, 0)[2];
     }
     keptObj[keptCount] = objects.length; // the plate's sentinel object index
     keptDepth[keptCount] = depthLevel(depth / 4);
@@ -370,15 +512,16 @@ export function renderScene(
   // geometry. A run ends where the colour, the stroke level or the build plate
   // does.
   const emitTri = (j: number) => {
-    const mesh = objects[keptObj[j]].mesh;
-    const indices = mesh.indices;
+    const oi = keptObj[j];
+    const sc = objScr[oi];
+    const indices = objects[oi].mesh.indices;
     const t = keptTri[j];
     const a = indices ? indices[t * 3] : t * 3;
     const b = indices ? indices[t * 3 + 1] : t * 3 + 1;
     const c = indices ? indices[t * 3 + 2] : t * 3 + 2;
-    cx.moveTo(vScrX[a], vScrY[a]);
-    cx.lineTo(vScrX[b], vScrY[b]);
-    cx.lineTo(vScrX[c], vScrY[c]);
+    cx.moveTo(sc.sx[a], sc.sy[a]);
+    cx.lineTo(sc.sx[b], sc.sy[b]);
+    cx.lineTo(sc.sx[c], sc.sy[c]);
     // fill() closes each subpath implicitly; stroke() does not, so a stroke
     // pass closes every subpath itself.
     if (wantStroke) cx.closePath();
@@ -426,12 +569,12 @@ export function renderScene(
     i = k;
   }
 
-  // Axis lines through the origin, drawn on top.
+  // Axis lines through the model origin, drawn on top.
   if (flags.axes) {
-    const a = 1.25; // view-space units: the scene is normalised to unit half-extent
+    const a = bounds.radius * 1.25; // model units along each world axis
     const drawAxis = (dir: V3, colour: string) => {
-      const p0 = axisPoint(-a, dir);
-      const p1 = axisPoint(a, dir);
+      const p0 = viewOf(-a * dir[0], -a * dir[1], -a * dir[2]);
+      const p1 = viewOf(a * dir[0], a * dir[1], a * dir[2]);
       cx.beginPath();
       cx.moveTo(p0[0], p0[1]);
       cx.lineTo(p1[0], p1[1]);
@@ -442,21 +585,6 @@ export function renderScene(
     drawAxis([1, 0, 0], palette.axisX);
     drawAxis([0, 1, 0], palette.axisY);
     drawAxis([0, 0, 1], palette.axisZ);
-  }
-
-  function axisPoint(length: number, dir: V3): [number, number] {
-    // A point `length` view-units from the rotation centre along a world axis.
-    // The scene is centred and normalised to unit half-extent, so the axes live
-    // in that same normalised view space: rotate the direction, project, done.
-    const x = length * dir[0];
-    const y = length * dir[1];
-    const z = length * dir[2];
-    const rx = m[0] * x + m[1] * y + m[2] * z;
-    const ry = m[3] * x + m[4] * y + m[5] * z;
-    const rz = m[6] * x + m[7] * y + m[8] * z;
-    const denom = PERSP - rz;
-    const pf = PERSP / (denom > 0.4 ? denom : 0.4);
-    return [ox + rx * pf * scale, oy - ry * pf * scale];
   }
 }
 
