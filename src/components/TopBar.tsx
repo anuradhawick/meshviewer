@@ -1,15 +1,16 @@
 // Tabs accept added meshes; New Tab opens a fresh view. The toolbar also
 // holds buttons to open files, add meshes, reset the view and change theme.
 
-import { computed, Text, View } from "nsh";
-import { ContextMenu, MenuItem, Tab, Tabs } from "nsh/base";
+import { computed, Scroll, Text, View } from "nsh";
+import { ContextMenu, MenuItem, Tab, Tabs, Tooltip } from "nsh/base";
 import resetIcon from "../icons/reset_view.svg";
 import addIcon from "../icons/add.svg";
+import closeIcon from "../icons/close.svg";
 import darkIcon from "../icons/dark_mode.svg";
 import folderIcon from "../icons/folder_open.svg";
 import layersIcon from "../icons/layers.svg";
 import lightIcon from "../icons/light_mode.svg";
-import { menuItemLook, tabLook } from "../palette";
+import { menuItemLook, tabLook, tooltipLook } from "../palette";
 import { appState } from "../state";
 import {
   DropZone,
@@ -22,6 +23,7 @@ import { IconButton } from "./IconButton";
 
 export function TopBar() {
   const totalTabs = computed(() => appState.tabs.items().length);
+  const tip = tooltipLook();
 
   return (
     <View class="flex-row items-center gap-2 border-b border-foreground/10 px-2 py-1">
@@ -36,112 +38,124 @@ export function TopBar() {
           class="flex-1 flex-row items-center gap-x-1"
           style={{ minWidth: 0, minHeight: 28 }}
         >
-          <Tabs
-            class="flex-row gap-x-1"
-            style={{ overflow: "hidden", minWidth: 0, flexShrink: 1 }}
-            accessibilityLabel="Open meshes"
-            orientation="horizontal"
-          >
-            <Each of={appState.tabs.items()} key={(item) => item.id}>
-              {(item, index) => {
-                const doc = item;
-                const menu = menuItemLook();
-                return (
-                  <ContextMenu
-                    popupClass={menu.popup}
-                    trigger={
-                      <Tab
-                        {...fileDropHandlers(`tab:${doc().id}`, (event) =>
-                          appState.files.drop(event.uris, {
-                            kind: "tab",
-                            id: doc().id,
-                          }),
-                        )}
-                        testID={`tab-${doc().id}`}
-                        selected={doc().id === appState.tabs.activeId()}
-                        onPress={() => appState.tabs.select(doc().id)}
-                        accessibilityLabel={doc().name()}
-                        class={tabLook(doc().id === appState.tabs.activeId())}
-                        style={{
-                          position: "relative",
-                          flexShrink: 1,
-                          minWidth: 0,
-                        }}
-                      >
-                        <View
-                          class="flex-row items-center gap-1 px-2 py-1"
-                          style={{ minWidth: 0, flexShrink: 1, maxWidth: 180 }}
+          {/* The strip scrolls once the tabs overflow it; each tab keeps its
+              own width. The New Tab drop hint sits outside the scroller, so
+              it stays visible while the tabs scroll under it. */}
+          <Scroll horizontal style={{ minWidth: 0, flexShrink: 1 }}>
+            <Tabs
+              class="flex-row gap-x-1"
+              style={{ flexShrink: 0 }}
+              accessibilityLabel="Open meshes"
+              orientation="horizontal"
+            >
+              <Each of={appState.tabs.items()} key={(item) => item.id}>
+                {(item, index) => {
+                  const doc = item;
+                  const menu = menuItemLook();
+                  return (
+                    <ContextMenu
+                      popupClass={menu.popup}
+                      trigger={
+                        <Tab
+                          {...fileDropHandlers(`tab:${doc().id}`, (event) =>
+                            appState.files.drop(event.uris, {
+                              kind: "tab",
+                              id: doc().id,
+                            }),
+                          )}
+                          testID={`tab-${doc().id}`}
+                          selected={doc().id === appState.tabs.activeId()}
+                          onPress={() => appState.tabs.select(doc().id)}
+                          accessibilityLabel={doc().name()}
+                          class={tabLook(doc().id === appState.tabs.activeId())}
+                          style={{
+                            position: "relative",
+                            flexShrink: 0,
+                            minWidth: 100,
+                          }}
                         >
-                          <Text
-                            class="text-sm text-foreground"
-                            style={{
-                              numberOfLines: 1,
-                              textOverflow: "ellipsis",
-                              flexShrink: 1,
-                              minWidth: 30,
-                            }}
-                          >
-                            {doc().name()}
-                          </Text>
                           <View
-                            role="button"
-                            onPress={() => appState.tabs.close(doc().id)}
-                            accessibilityLabel={`Close ${doc().name()}`}
-                            class="rounded-(--radius) px-1 hover:bg-foreground/10"
-                            style={{ flexShrink: 0 }}
+                            class="flex-row items-center justify-between pl-2"
+                            style={{
+                              minWidth: 0,
+                              flexShrink: 1,
+                              maxWidth: 180,
+                            }}
+                            tooltip={
+                              <Tooltip class={tip.bubble}>
+                                <Text class={tip.label}>{doc().name()}</Text>
+                              </Tooltip>
+                            }
                           >
-                            <Text class="text-sm text-muted-foreground">×</Text>
+                            <Text
+                              class="text-sm text-foreground"
+                              style={{
+                                numberOfLines: 1,
+                                textOverflow: "ellipsis",
+                                flexShrink: 1,
+                                minWidth: 30,
+                              }}
+                            >
+                              {doc().name()}
+                            </Text>
+                            <View>
+                              <IconButton
+                                label="Close"
+                                icon={closeIcon}
+                                onPress={() => appState.tabs.close(doc().id)}
+                              />
+                            </View>
                           </View>
-                        </View>
-                        <TabDropHint id={doc().id} />
-                      </Tab>
-                    }
-                  >
-                    <MenuItem
-                      class={menu.row}
-                      testID={`tab-context-close-${doc().id}`}
-                      onSelect={() => appState.tabs.close(doc().id)}
+                          <TabDropHint id={doc().id} />
+                        </Tab>
+                      }
                     >
-                      <Text class="text-sm text-popover-foreground">
-                        Close tab
-                      </Text>
-                    </MenuItem>
-                    <If when={index() > 0}>
                       <MenuItem
                         class={menu.row}
-                        testID={`tab-context-close-left-${doc().id}`}
-                        onSelect={() => appState.tabs.closeLeft(doc().id)}
+                        testID={`tab-context-close-${doc().id}`}
+                        onSelect={() => appState.tabs.close(doc().id)}
                       >
                         <Text class="text-sm text-popover-foreground">
-                          Close tabs to the left
+                          Close tab
                         </Text>
                       </MenuItem>
-                    </If>
-                    <If when={index() < totalTabs() - 1}>
+                      <If when={index() > 0}>
+                        <MenuItem
+                          class={menu.row}
+                          testID={`tab-context-close-left-${doc().id}`}
+                          onSelect={() => appState.tabs.closeLeft(doc().id)}
+                        >
+                          <Text class="text-sm text-popover-foreground">
+                            Close tabs to the left
+                          </Text>
+                        </MenuItem>
+                      </If>
+                      <If when={index() < totalTabs() - 1}>
+                        <MenuItem
+                          class={menu.row}
+                          testID={`tab-context-close-right-${doc().id}`}
+                          onSelect={() => appState.tabs.closeRight(doc().id)}
+                        >
+                          <Text class="text-sm text-popover-foreground">
+                            Close tabs to the right
+                          </Text>
+                        </MenuItem>
+                      </If>
                       <MenuItem
                         class={menu.row}
-                        testID={`tab-context-close-right-${doc().id}`}
-                        onSelect={() => appState.tabs.closeRight(doc().id)}
+                        testID={`tab-context-all-${doc().id}`}
+                        onSelect={() => appState.tabs.closeAll()}
                       >
                         <Text class="text-sm text-popover-foreground">
-                          Close tabs to the right
+                          Close all tabs
                         </Text>
                       </MenuItem>
-                    </If>
-                    <MenuItem
-                      class={menu.row}
-                      testID={`tab-context-all-${doc().id}`}
-                      onSelect={() => appState.tabs.closeAll()}
-                    >
-                      <Text class="text-sm text-popover-foreground">
-                        Close all tabs
-                      </Text>
-                    </MenuItem>
-                  </ContextMenu>
-                );
-              }}
-            </Each>
-          </Tabs>
+                    </ContextMenu>
+                  );
+                }}
+              </Each>
+            </Tabs>
+          </Scroll>
           <NewTabDropHint />
           <View class="flex-1" />
         </View>

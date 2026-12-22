@@ -3,34 +3,60 @@
 // the hex editor below it; every group sits flush with the row edges.
 
 import { signal, Text, View } from "nsh";
-import { ColorField, ColorPicker, ColorSlider, Popover } from "nsh/base";
+import {
+  ColorField,
+  ColorPicker,
+  ColorSlider,
+  Popover,
+  Tooltip,
+} from "nsh/base";
 import closeIcon from "../icons/close.svg";
 import { triCount } from "../mesh";
-import { colorPickerLook } from "../palette";
+import { colorPickerLook, tooltipLook } from "../palette";
 import { type SceneObject } from "../scene";
 import { IconButton } from "./IconButton";
 
-export function ObjectRow(props: { obj: () => SceneObject; onColor: (color: string) => void; onRemove: () => void }) {
+export function ObjectRow(props: {
+  obj: () => SceneObject;
+  onColor: (color: string) => void;
+  onRemove: () => void;
+}) {
   const obj = props.obj;
   const open = signal(false);
   const look = colorPickerLook();
+  const tip = tooltipLook();
   return (
-    <ColorPicker value={obj().color} format="hex" onChange={(e) => props.onColor(e.formatted)} style={{ minWidth: 0 }}>
+    <ColorPicker
+      value={obj().color}
+      format="hex"
+      onChange={(e) => props.onColor(e.formatted)}
+      style={{ minWidth: 0 }}
+    >
       <View class="flex-row items-center gap-2 py-1">
         <Popover
           open={open()}
           onOpenChange={({ open: next }) => open.set(next)}
           popupClass={look.popup}
           trigger={
-            <View role="button" onPress={() => open.set(!open())} accessibilityLabel={`${obj().name} colour`} class={look.trigger}>
-              {/* The swatch's look, but not the interactive ColorSwatch: a pressable
-                  child inside the trigger eats the trigger's press in a flex row
-                  and the popover never opens (bisected 2026-12-22). */}
-              <View testID={`object-color-${obj().id}`} class="size-4 rounded-full border border-foreground/20" style={{ backgroundColor: obj().color }} />
+            <View
+              role="button"
+              onPress={() => open.set(!open())}
+              accessibilityLabel={`${obj().name} colour`}
+              class={look.trigger}
+            >
+              <View
+                testID={`object-color-${obj().id}`}
+                class="size-4 rounded-full border border-foreground/20"
+                style={{ backgroundColor: obj().color }}
+              />
             </View>
           }
         >
-          <View testID={`color-popup-${obj().id}`} class="flex-col gap-3 p-3 bg-popover rounded-(--radius)" style={{ width: 220 }}>
+          <View
+            testID={`color-popup-${obj().id}`}
+            class="flex-col gap-3 p-3 bg-popover rounded-(--radius)"
+            style={{ width: 220 }}
+          >
             <ColorSlider
               colorSpace="hsb"
               channel="hue"
@@ -48,11 +74,26 @@ export function ObjectRow(props: { obj: () => SceneObject; onColor: (color: stri
             />
           </View>
         </Popover>
-        <Text class="flex-1 text-sm text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis", minWidth: 0 }}>
+        <Text
+          class="flex-1 text-sm text-foreground"
+          style={{ numberOfLines: 1, textOverflow: "ellipsis", minWidth: 0 }}
+          tooltip={
+            <Tooltip class={tip.bubble}>
+              <Text class={tip.label}>{obj().name}</Text>
+            </Tooltip>
+          }
+        >
           {obj().name}
         </Text>
-        <Text class="text-xs text-muted-foreground">{triCount(obj().mesh).toLocaleString()} tris</Text>
-        <IconButton label={`Remove ${obj().name}`} icon={closeIcon} onPress={props.onRemove} testID={`remove-object-${obj().id}`} />
+        <Text class="text-xs text-muted-foreground">
+          {triCount(obj().mesh).toLocaleString()} tris
+        </Text>
+        <IconButton
+          label={`Remove ${obj().name}`}
+          icon={closeIcon}
+          onPress={props.onRemove}
+          testID={`remove-object-${obj().id}`}
+        />
       </View>
     </ColorPicker>
   );

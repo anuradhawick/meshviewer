@@ -70,7 +70,8 @@ First deploy needs the repo's Pages source set to "GitHub Actions".
 - **Browser drag & drop**: dragging a file link from a browser offers `text/x-moz-url`; nsh 0.10.1 routes it through
   `web_link()` which accepts only http(s), so `file://` URLs are silently discarded — use the **Open…** picker.
   Upstream: [longbridge/nsh#7185](https://github.com/longbridge/nsh/issues/7185). Don't "fix" app-side.
-- **Narrow windows**: the tab strip ellipsises/clips tabs by design; widen or close tabs.
+- **Narrow windows**: the tab strip scrolls horizontally once tabs overflow it (each tab keeps a
+  min width, `TopBar.tsx`); the "+ New Tab" drop hint sits outside the scroller so it stays visible.
 - Runtime needs GTK 4.14+ (Ubuntu 24.04+, Debian 13+, Fedora 40+).
 - Only theme and the 50 STL recents are persisted; everything else is in-memory by design.
 - When changing `nsh.json` keys, remember unknown keys are warnings (left out), not errors — verify with `nsh check`
