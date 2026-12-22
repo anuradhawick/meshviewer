@@ -1,7 +1,7 @@
 {
   "name": "MeshViewer",
   "id": "com.anuradhawick.meshviewer",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "build": 1,
   "nsh": ">=0.10",
   "icon": "assets/icon.png",
