@@ -1,4 +1,5 @@
 // One app instance owns the state; components import this entry point only.
+import { Application } from "nsh/desktop";
 import { FileActions } from "./state/files";
 import { PreferencesState } from "./state/preferences";
 import { TabsState } from "./state/tabs";
@@ -20,7 +21,15 @@ export function State() {
     ui,
     files,
     init() {
-      if (!started) { started = true; tabs.create(); }
+      if (!started) {
+        started = true;
+        tabs.create();
+        // Files the system opens with the app (double-click, Open With, CLI args)
+        // arrive here as absolute paths, launch arguments included. Every launch is
+        // its own process and window (no singleInstance), so windows can sit side
+        // by side; each window has its own tabs.
+        Application.on("openFiles", ({ paths }) => { void files.open(paths, { kind: "new-tabs" }); });
+      }
       return preferences.init();
     },
     dispose() { tabs.dispose(); ui.dispose(); started = false; },

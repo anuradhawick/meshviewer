@@ -81,9 +81,12 @@ seconds.
 ```
 
 Packages the app (`nsh package --target linux`) and installs it for the current user, no root: the runner to
-`~/.local/opt/meshviewer`, a `meshviewer` symlink in `~/.local/bin`, the `.desktop` entry to
+`~/.local/opt/MeshViewer` (named after `nsh.json`'s `name`), a runner symlink in `~/.local/bin`, the `.desktop` entry to
 `~/.local/share/applications` and the icon to `~/.local/share/icons/hicolor`. The entry declares `MimeType`
-associations for the supported formats (from `nsh.json` `fileTypes`), so the desktop opens mesh files with the app.
+associations for the supported formats (from `nsh.json` `fileTypes`), so the desktop opens mesh files with the app —
+double-click, "Open With…" or `MeshViewer model.stl` all open the file. As on macOS and Windows, the desktop runs one
+instance of an associated app: a second launch opens its files in the running window (replacing a lone empty tab
+rather than adding one). `./install.sh --uninstall` removes everything it installed.
 
 ## Build release packages
 

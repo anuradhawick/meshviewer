@@ -26,7 +26,11 @@ export function FileActions(
       try {
         const source = { path, mesh: await loadMeshAt(path) };
         if (destination.kind === "new-tabs") {
-          tabs.create([source]);
+          // An empty lone tab is the same as no tab at all: open the file in it.
+          const docs = tabs.items();
+          const empty = docs.length === 1 && docs[0].objects().length === 0 ? docs[0] : null;
+          if (empty) tabs.addMeshes(empty.id, [source]);
+          else tabs.create([source]);
           status.clear();
           void preferences.remember(path);
         } else {

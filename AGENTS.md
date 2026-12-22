@@ -41,15 +41,22 @@ nsh package --target linux [--format deb|rpm|appimage|flatpak]
 - **UI**: `src/components/` (drop zones, tab bar, viewport, sidebar, controls); `src/palette.ts` owns theme colours
   and shared control looks; design tokens live in `theme.json` (`cssVars` for theme/light/dark) and reach the UI via
   Tailwind-style class strings resolved natively.
+- **Opening files from outside** (double-click, Open With, CLI args): `Application.on("openFiles")` is subscribed in
+  `State().init()` (`src/state.ts`); nsh delivers the launch arguments and system-opened files there as absolute paths.
+  On Linux, declaring `fileTypes` makes the runtime build the GTK app with `HANDLES_OPEN`, and GApplication then runs
+  the app **once**: a second launch hands its files to the running app and exits (the runtime picks the flag from
+  `singleInstance`/`fileTypes`/`schemes` in `nsh-platform-linux/src/app.rs`; there is no opt-out, and macOS/Windows
+  also run one instance). `files.open` reuses the lone empty tab instead of adding a new one when that is the only tab.
 
 ## Desktop integration & packaging
 
 - `nsh.json` drives packaging: `name`, `id` (`com.anuradhawick.meshviewer`), `version`, `build`, `theme`, `window`,
   `icon`, `fileTypes`. `nsh package --target linux` emits `<id>.desktop` + AppStream metainfo; `fileTypes` becomes the
   desktop `MimeType=` line, `icon` becomes the `.desktop` `Icon=`.
-- `install.sh` (user-level, no root): payload → `~/.local/opt/meshviewer`, symlink `~/.local/bin/<runner>`,
+- `install.sh` (user-level, no root): payload → `~/.local/opt/<name>`, symlink `~/.local/bin/<runner>`,
   desktop entry → `~/.local/share/applications`, icon → `~/.local/share/icons/hicolor/512x512/apps`. It honours
-  `XDG_DATA_HOME`/`XDG_BIN_HOME`; the packaged runner is named after the id's last segment (`meshviewer`).
+  `XDG_DATA_HOME`/`XDG_BIN_HOME` and reads the output directory name from `nsh.json`'s `name` (currently `MeshViewer`);
+  the packaged runner is renamed after `name` too. `./install.sh --uninstall` removes everything it installed.
 - Icon source of truth: `assets/icon.png` (1024×1024 RGBA, transparent bg); `web/icon.png` is the same file.
 
 ## Website
@@ -67,4 +74,4 @@ First deploy needs the repo's Pages source set to "GitHub Actions".
 - Runtime needs GTK 4.14+ (Ubuntu 24.04+, Debian 13+, Fedora 40+).
 - Only theme and the 50 STL recents are persisted; everything else is in-memory by design.
 - When changing `nsh.json` keys, remember unknown keys are warnings (left out), not errors — verify with `nsh check`
-  and inspect the generated `.nsh/out/meshviewer/*.desktop` after `nsh package`.
+  and inspect the generated `.nsh/out/<name>/*.desktop` after `nsh package`.
