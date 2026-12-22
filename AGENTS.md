@@ -47,7 +47,7 @@ nsh package --target linux [--format deb|rpm|appimage|flatpak]
 - `nsh.json` drives packaging: `name`, `id` (`com.anuradhawick.meshviewer`), `version`, `build`, `theme`, `window`,
   `icon`, `fileTypes`. `nsh package --target linux` emits `<id>.desktop` + AppStream metainfo; `fileTypes` becomes the
   desktop `MimeType=` line, `icon` becomes the `.desktop` `Icon=`.
-- `install.sh` (user-level, no root): payload → `~/.local/opt/mesh-viewer`, symlink `~/.local/bin/<runner>`,
+- `install.sh` (user-level, no root): payload → `~/.local/opt/meshviewer`, symlink `~/.local/bin/<runner>`,
   desktop entry → `~/.local/share/applications`, icon → `~/.local/share/icons/hicolor/512x512/apps`. It honours
   `XDG_DATA_HOME`/`XDG_BIN_HOME`; the packaged runner is named after the id's last segment (`meshviewer`).
 - Icon source of truth: `assets/icon.png` (1024×1024 RGBA, transparent bg); `web/icon.png` is the same file.
@@ -67,4 +67,4 @@ First deploy needs the repo's Pages source set to "GitHub Actions".
 - Runtime needs GTK 4.14+ (Ubuntu 24.04+, Debian 13+, Fedora 40+).
 - Only theme and the 50 STL recents are persisted; everything else is in-memory by design.
 - When changing `nsh.json` keys, remember unknown keys are warnings (left out), not errors — verify with `nsh check`
-  and inspect the generated `.nsh/out/mesh-viewer/*.desktop` after `nsh package`.
+  and inspect the generated `.nsh/out/meshviewer/*.desktop` after `nsh package`.

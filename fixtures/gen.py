@@ -13,7 +13,7 @@ faces = [(0,2,1),(0,3,2),(1,2,6),(1,6,5),(3,7,6),(3,6,2),(0,1,5),(0,5,4),(5,6,7)
 pos = struct.pack("<%df" % (len(verts)*3), *[c for v in verts for c in v])
 idx = struct.pack("<%dI" % (len(faces)*3), *[i for f in faces for i in f])
 doc = {
-    "asset": {"version": "2.0", "generator": "mesh-viewer fixtures"},
+    "asset": {"version": "2.0", "generator": "meshviewer fixtures"},
     "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0, "name": "cube"}],
     "meshes": [{"name": "cube", "primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
     "buffers": [{"byteLength": len(pos) + len(idx)}],

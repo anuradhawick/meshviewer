@@ -1,223 +1,490 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mesh Viewer — a simple, native viewer for common mesh formats</title>
-<meta name="description" content="Mesh Viewer is a simple, native viewer for common mesh formats: OBJ, STL, PLY, glTF/GLB and OFF. Native GTK 4 on Linux, GPU rendering, drag & drop, tabs.">
-<link rel="icon" type="image/png" href="./icon.png">
-<meta property="og:title" content="Mesh Viewer">
-<meta property="og:description" content="A simple, native viewer for common mesh formats — OBJ, STL, PLY, glTF/GLB, OFF.">
-<meta property="og:image" content="./icon.png">
-<style>
-  :root {
-    color-scheme: light dark;
-    --radius: 10px;
-    --radius-card: 12px;
-    --radius-control: 7px;
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mesh Viewer — a simple, native viewer for common mesh formats</title>
+    <meta
+      name="description"
+      content="Mesh Viewer is a simple, native viewer for common mesh formats: OBJ, STL, PLY, glTF/GLB and OFF. Native GTK 4 on Linux, GPU rendering, drag & drop, tabs."
+    />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <meta property="og:title" content="Mesh Viewer" />
+    <meta
+      property="og:description"
+      content="A simple, native viewer for common mesh formats — OBJ, STL, PLY, glTF/GLB, OFF."
+    />
+    <meta property="og:image" content="./icon.png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --radius: 10px;
+        --radius-card: 12px;
+        --radius-control: 7px;
 
-    --background: #16191f;
-    --foreground: #eeeff1;
-    --card: #1f2228;
-    --muted: #2a2d33;
-    --muted-foreground: #9a9ea5;
-    --border: #31343a;
-    --primary: #c4ec6a;
-    --primary-foreground: #13160c;
-    --brand: #c8f26d;
-    --teal: #7ee9d8;
-    --sun: #e8f26a;
-    --violet: #b9a2ff;
-    --shadow: 0 12px 32px rgba(0, 0, 0, .35);
-  }
-  @media (prefers-color-scheme: light) {
-    :root {
-      --background: #f6f6f9;
-      --foreground: #101319;
-      --card: #ffffff;
-      --muted: #eeeff2;
-      --muted-foreground: #5f636a;
-      --border: #cacbcd;
-      --primary: #b4e04a;
-      --primary-foreground: #13160c;
-      --brand: #4a840a;
-      --teal: #0e8f7e;
-      --sun: #8a9a10;
-      --violet: #6e56c4;
-      --shadow: 0 12px 32px rgba(20, 24, 31, .12);
-    }
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    background: var(--background);
-    color: var(--foreground);
-    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+        --background: #16191f;
+        --foreground: #eeeff1;
+        --card: #1f2228;
+        --muted: #2a2d33;
+        --muted-foreground: #9a9ea5;
+        --border: #31343a;
+        --primary: #c4ec6a;
+        --primary-foreground: #13160c;
+        --brand: #c8f26d;
+        --teal: #7ee9d8;
+        --sun: #e8f26a;
+        --violet: #b9a2ff;
+        --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --background: #f6f6f9;
+          --foreground: #101319;
+          --card: #ffffff;
+          --muted: #eeeff2;
+          --muted-foreground: #5f636a;
+          --border: #cacbcd;
+          --primary: #b4e04a;
+          --primary-foreground: #13160c;
+          --brand: #4a840a;
+          --teal: #0e8f7e;
+          --sun: #8a9a10;
+          --violet: #6e56c4;
+          --shadow: 0 12px 32px rgba(20, 24, 31, 0.12);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--background);
+        color: var(--foreground);
+        font:
+          16px/1.6 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
 
-  header.site {
-    position: sticky; top: 0; z-index: 10;
-    background: color-mix(in srgb, var(--background) 82%, transparent);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--border);
-  }
-  .site .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; }
-  .brand img { width: 30px; height: 30px; border-radius: 8px; }
-  .brand a { color: inherit; text-decoration: none; }
-  nav.spacer { margin-left: auto; }
-  nav.links { display: flex; gap: 4px; align-items: center; }
-  nav.links a {
-    color: var(--muted-foreground); text-decoration: none;
-    padding: 6px 12px; border-radius: var(--radius-control); font-size: 14.5px;
-  }
-  nav.links a:hover { color: var(--foreground); background: var(--muted); }
-  .btn {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 9px 16px; border-radius: var(--radius-control);
-    font-weight: 600; font-size: 14.5px; text-decoration: none;
-    border: 1px solid var(--border); color: var(--foreground); background: var(--card);
-  }
-  .btn:hover { border-color: var(--muted-foreground); }
-  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
-  .btn.primary:hover { filter: brightness(1.06); }
+      header.site {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: color-mix(in srgb, var(--background) 82%, transparent);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+      }
+      .site .wrap {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        height: 60px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .brand img {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+      }
+      .brand a {
+        color: inherit;
+        text-decoration: none;
+      }
+      nav.spacer {
+        margin-left: auto;
+      }
+      nav.links {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      nav.links a {
+        color: var(--muted-foreground);
+        text-decoration: none;
+        padding: 6px 12px;
+        border-radius: var(--radius-control);
+        font-size: 14.5px;
+      }
+      nav.links a:hover {
+        color: var(--foreground);
+        background: var(--muted);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 16px;
+        border-radius: var(--radius-control);
+        font-weight: 600;
+        font-size: 14.5px;
+        text-decoration: none;
+        border: 1px solid var(--border);
+        color: var(--foreground);
+        background: var(--card);
+      }
+      .btn:hover {
+        border-color: var(--muted-foreground);
+      }
+      .btn.primary {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        border-color: transparent;
+      }
+      .btn.primary:hover {
+        filter: brightness(1.06);
+      }
 
-  .hero { padding: 88px 0 64px; text-align: center; }
-  .hero .icon {
-    width: 148px; height: 148px; border-radius: 28px;
-    box-shadow: var(--shadow);
-  }
-  .hero h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.08; margin: 28px 0 10px; letter-spacing: -.03em; }
-  .hero h1 .accent { color: var(--brand); }
-  .hero p.lede { max-width: 620px; margin: 0 auto; color: var(--muted-foreground); font-size: 18px; }
-  .hero .cta { margin-top: 28px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .shapes { display: flex; gap: 8px; justify-content: center; margin-top: 26px; }
-  .shapes i { width: 10px; height: 10px; border-radius: 3px; display: block; }
-  .shapes i:nth-child(1) { background: var(--brand); }
-  .shapes i:nth-child(2) { border-radius: 50%; background: var(--teal); }
-  .shapes i:nth-child(3) { background: var(--sun); clip-path: polygon(50% 0, 0 100%, 100% 100%); }
+      .hero {
+        padding: 88px 0 64px;
+        text-align: center;
+      }
+      .hero .icon {
+        width: 148px;
+        height: 148px;
+        border-radius: 28px;
+        box-shadow: var(--shadow);
+      }
+      .hero h1 {
+        font-size: clamp(34px, 6vw, 56px);
+        line-height: 1.08;
+        margin: 28px 0 10px;
+        letter-spacing: -0.03em;
+      }
+      .hero h1 .accent {
+        color: var(--brand);
+      }
+      .hero p.lede {
+        max-width: 620px;
+        margin: 0 auto;
+        color: var(--muted-foreground);
+        font-size: 18px;
+      }
+      .hero .cta {
+        margin-top: 28px;
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .shapes {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        margin-top: 26px;
+      }
+      .shapes i {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        display: block;
+      }
+      .shapes i:nth-child(1) {
+        background: var(--brand);
+      }
+      .shapes i:nth-child(2) {
+        border-radius: 50%;
+        background: var(--teal);
+      }
+      .shapes i:nth-child(3) {
+        background: var(--sun);
+        clip-path: polygon(50% 0, 0 100%, 100% 100%);
+      }
 
-  section { padding: 56px 0; }
-  h2 { font-size: 26px; letter-spacing: -.02em; margin: 0 0 6px; }
-  .sub { color: var(--muted-foreground); margin: 0 0 28px; }
+      section {
+        padding: 56px 0;
+      }
+      h2 {
+        font-size: 26px;
+        letter-spacing: -0.02em;
+        margin: 0 0 6px;
+      }
+      .sub {
+        color: var(--muted-foreground);
+        margin: 0 0 28px;
+      }
 
-  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
-  .chip {
-    padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
-    background: var(--card); font-weight: 600; font-size: 14px;
-  }
-  .chip b { color: var(--brand); font-weight: 700; }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .chip {
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--card);
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .chip b {
+        color: var(--brand);
+        font-weight: 700;
+      }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
-  .card {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: var(--radius-card); padding: 20px;
-  }
-  .card h3 { margin: 0 0 6px; font-size: 16.5px; display: flex; align-items: center; gap: 8px; }
-  .card h3 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--brand); flex: none; }
-  .card:nth-child(3n+2) h3 .dot { background: var(--teal); }
-  .card:nth-child(3n) h3 .dot { background: var(--sun); }
-  .card p { margin: 0; color: var(--muted-foreground); font-size: 14.5px; }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 14px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-card);
+        padding: 20px;
+      }
+      .card h3 {
+        margin: 0 0 6px;
+        font-size: 16.5px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .card h3 .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--brand);
+        flex: none;
+      }
+      .card:nth-child(3n + 2) h3 .dot {
+        background: var(--teal);
+      }
+      .card:nth-child(3n) h3 .dot {
+        background: var(--sun);
+      }
+      .card p {
+        margin: 0;
+        color: var(--muted-foreground);
+        font-size: 14.5px;
+      }
 
-  .install { text-align: center; }
-  pre.code {
-    text-align: left; max-width: 560px; margin: 18px auto 0;
-    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 16px 18px; overflow-x: auto; font-size: 14px;
-  }
-  pre.code .prompt { color: var(--muted-foreground); user-select: none; }
-  pre.code .cmd { color: var(--brand); font-weight: 600; }
-  .note { color: var(--muted-foreground); font-size: 13.5px; margin-top: 14px; }
+      .install {
+        text-align: center;
+      }
+      pre.code {
+        text-align: left;
+        max-width: 560px;
+        margin: 18px auto 0;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px 18px;
+        overflow-x: auto;
+        font-size: 14px;
+      }
+      pre.code .prompt {
+        color: var(--muted-foreground);
+        user-select: none;
+      }
+      pre.code .cmd {
+        color: var(--brand);
+        font-weight: 600;
+      }
+      .note {
+        color: var(--muted-foreground);
+        font-size: 13.5px;
+        margin-top: 14px;
+      }
 
-  footer { border-top: 1px solid var(--border); padding: 28px 0 40px; margin-top: 24px; }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; color: var(--muted-foreground); font-size: 14px; }
-  footer .grow { flex: 1; }
-  footer a { color: var(--muted-foreground); }
-  footer a:hover { color: var(--foreground); }
-</style>
-</head>
-<body>
-
-<header class="site">
-  <div class="wrap">
-    <div class="brand">
-      <img src="./icon.png" alt="Mesh Viewer icon">
-      <a href="#top">Mesh Viewer</a>
-    </div>
-    <nav class="spacer"></nav>
-    <nav class="links">
-      <a href="#formats">Formats</a>
-      <a href="#features">Features</a>
-      <a href="#install">Install</a>
-      <a class="btn" href="https://github.com/anuradhawick/mesh-viewer">GitHub</a>
-    </nav>
-  </div>
-</header>
-
-<main id="top">
-  <div class="hero wrap">
-    <img class="icon" src="./icon.png" alt="Mesh Viewer — wireframe cube, sphere and pyramid">
-    <h1>A simple, native viewer<br>for <span class="accent">common mesh formats</span></h1>
-    <p class="lede">Native GTK 4 window on Linux, GPU-rendered meshes, tabs per file, drag &amp; drop. Built with <a href="https://nsh.dev" style="color:inherit">Native Shell</a> — TSX UI, Rust renderer.</p>
-    <div class="cta">
-      <a class="btn primary" href="#install">Get started</a>
-      <a class="btn" href="https://github.com/anuradhawick/mesh-viewer">View source</a>
-    </div>
-    <div class="shapes" aria-hidden="true"><i></i><i></i><i></i></div>
-  </div>
-
-  <section id="formats">
-    <div class="wrap">
-      <h2>Formats</h2>
-      <p class="sub">Open them by dropping files onto the window, or pick them from the system file picker.</p>
-      <div class="chips">
-        <span class="chip"><b>OBJ</b> geometry</span>
-        <span class="chip"><b>STL</b> binary &amp; ASCII</span>
-        <span class="chip"><b>PLY</b> ascii, binary LE/BE · normals &amp; colours</span>
-        <span class="chip"><b>GLB / glTF</b> 2.0, embedded buffers</span>
-        <span class="chip"><b>OFF</b> incl. COFF face colours</span>
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 28px 0 40px;
+        margin-top: 24px;
+      }
+      footer .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        color: var(--muted-foreground);
+        font-size: 14px;
+      }
+      footer .grow {
+        flex: 1;
+      }
+      footer a {
+        color: var(--muted-foreground);
+      }
+      footer a:hover {
+        color: var(--foreground);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site">
+      <div class="wrap">
+        <div class="brand">
+          <img src="./icon.png" alt="Mesh Viewer icon" />
+          <a href="#top">Mesh Viewer</a>
+        </div>
+        <nav class="spacer"></nav>
+        <nav class="links">
+          <a href="#formats">Formats</a>
+          <a href="#features">Features</a>
+          <a href="#install">Install</a>
+          <a class="btn" href="https://github.com/anuradhawick/meshviewer"
+            >GitHub</a
+          >
+        </nav>
       </div>
-    </div>
-  </section>
+    </header>
 
-  <section id="features">
-    <div class="wrap">
-      <h2>Features</h2>
-      <p class="sub">Everything a quick look at a mesh needs — and nothing it doesn't.</p>
-      <div class="grid">
-        <div class="card"><h3><span class="dot"></span>Tabs &amp; multi-view</h3><p>One tab per open mesh; drop onto the tab strip to add views, onto the viewport to add objects to the current one.</p></div>
-        <div class="card"><h3><span class="dot"></span>Drag &amp; drop</h3><p>File-manager drags land straight in the window — multi-drop stacks meshes, repeats are allowed.</p></div>
-        <div class="card"><h3><span class="dot"></span>Display modes</h3><p>Solid, wireframe, or solid + wire, with backface culling. Edges are generated in the fragment shader.</p></div>
-        <div class="card"><h3><span class="dot"></span>Lighting &amp; colouring</h3><p>Flat, Lambert or two-sided lighting; solid, by-face-normal or vertex colours.</p></div>
-        <div class="card"><h3><span class="dot"></span>Scene tools</h3><p>RGB axis lines, a shaded XY plane and a click-to-reset orientation cube with an axis triad.</p></div>
-        <div class="card"><h3><span class="dot"></span>Navigation</h3><p>Orbit by dragging, zoom with the wheel, pan with middle-mouse or Shift/Alt-drag.</p></div>
-        <div class="card"><h3><span class="dot"></span>Recents</h3><p>The 50 most recently opened STLs, newest first, remembered between runs.</p></div>
-        <div class="card"><h3><span class="dot"></span>Native &amp; light</h3><p>Real GTK 4 widgets and a wgpu renderer — no Electron, no webview.</p></div>
+    <main id="top">
+      <div class="hero wrap">
+        <img
+          class="icon"
+          src="./icon.png"
+          alt="Mesh Viewer — wireframe cube, sphere and pyramid"
+        />
+        <h1>
+          A simple, native viewer<br />for
+          <span class="accent">common mesh formats</span>
+        </h1>
+        <p class="lede">
+          Native GTK 4 window on Linux, GPU-rendered meshes, tabs per file, drag
+          &amp; drop. Built with
+          <a href="https://nsh.dev" style="color: inherit">Native Shell</a> —
+          TSX UI, Rust renderer.
+        </p>
+        <div class="cta">
+          <a class="btn primary" href="#install">Get started</a>
+          <a class="btn" href="https://github.com/anuradhawick/meshviewer"
+            >View source</a
+          >
+        </div>
+        <div class="shapes" aria-hidden="true"><i></i><i></i><i></i></div>
       </div>
-    </div>
-  </section>
 
-  <section id="install" class="install">
-    <div class="wrap">
-      <h2>Install</h2>
-      <p class="sub">From a checkout, with the <a href="https://nsh.dev" style="color:inherit">nsh</a> CLI:</p>
-      <pre class="code"><span class="prompt">$ </span><span class="cmd">nsh run .</span></pre>
-      <p class="note">Needs GTK 4.14+ (Ubuntu 24.04+, Debian 13+, Fedora 40+) and a GPU adapter.</p>
-    </div>
-  </section>
-</main>
+      <section id="formats">
+        <div class="wrap">
+          <h2>Formats</h2>
+          <p class="sub">
+            Open them by dropping files onto the window, or pick them from the
+            system file picker.
+          </p>
+          <div class="chips">
+            <span class="chip"><b>OBJ</b> geometry</span>
+            <span class="chip"><b>STL</b> binary &amp; ASCII</span>
+            <span class="chip"
+              ><b>PLY</b> ascii, binary LE/BE · normals &amp; colours</span
+            >
+            <span class="chip"><b>GLB / glTF</b> 2.0, embedded buffers</span>
+            <span class="chip"><b>OFF</b> incl. COFF face colours</span>
+          </div>
+        </div>
+      </section>
 
-<footer>
-  <div class="wrap">
-    <span>GPL-3.0-only</span>
-    <span class="grow"></span>
-    <a href="https://nsh.dev">Native Shell</a>
-    <a href="https://github.com/anuradhawick/mesh-viewer">GitHub</a>
-  </div>
-</footer>
+      <section id="features">
+        <div class="wrap">
+          <h2>Features</h2>
+          <p class="sub">
+            Everything a quick look at a mesh needs — and nothing it doesn't.
+          </p>
+          <div class="grid">
+            <div class="card">
+              <h3><span class="dot"></span>Tabs &amp; multi-view</h3>
+              <p>
+                One tab per open mesh; drop onto the tab strip to add views,
+                onto the viewport to add objects to the current one.
+              </p>
+            </div>
+            <div class="card">
+              <h3><span class="dot"></span>Drag &amp; drop</h3>
+              <p>
+                File-manager drags land straight in the window — multi-drop
+                stacks meshes, repeats are allowed.
+              </p>
+            </div>
+            <div class="card">
+              <h3><span class="dot"></span>Display modes</h3>
+              <p>
+                Solid, wireframe, or solid + wire, with backface culling. Edges
+                are generated in the fragment shader.
+              </p>
+            </div>
+            <div class="card">
+              <h3><span class="dot"></span>Lighting &amp; colouring</h3>
+              <p>
+                Flat, Lambert or two-sided lighting; solid, by-face-normal or
+                vertex colours.
+              </p>
+            </div>
+            <div class="card">
+              <h3><span class="dot"></span>Scene tools</h3>
+              <p>
+                RGB axis lines, a shaded XY plane and a click-to-reset
+                orientation cube with an axis triad.
+              </p>
+            </div>
+            <div class="card">
+              <h3><span class="dot"></span>Navigation</h3>
+              <p>
+                Orbit by dragging, zoom with the wheel, pan with middle-mouse or
+                Shift/Alt-drag.
+              </p>
+            </div>
+            <div class="card">
+              <h3><span class="dot"></span>Recents</h3>
+              <p>
+                The 50 most recently opened STLs, newest first, remembered
+                between runs.
+              </p>
+            </div>
+            <div class="card">
+              <h3><span class="dot"></span>Native &amp; light</h3>
+              <p>
+                Real GTK 4 widgets and a wgpu renderer — no Electron, no
+                webview.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-</body>
+      <section id="install" class="install">
+        <div class="wrap">
+          <h2>Install</h2>
+          <p class="sub">
+            From a checkout, with the
+            <a href="https://nsh.dev" style="color: inherit">nsh</a> CLI:
+          </p>
+          <pre
+            class="code"
+          ><span class="prompt">$ </span><span class="cmd">nsh run .</span></pre>
+          <p class="note">
+            Needs GTK 4.14+ (Ubuntu 24.04+, Debian 13+, Fedora 40+) and a GPU
+            adapter.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>GPL-3.0-only</span>
+        <span class="grow"></span>
+        <a href="https://nsh.dev">Native Shell</a>
+        <a href="https://github.com/anuradhawick/meshviewer">GitHub</a>
+      </div>
+    </footer>
+  </body>
 </html>

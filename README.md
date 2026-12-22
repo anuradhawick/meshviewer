@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-blue"></a>
-  <a href="https://anuradhawick.com/mesh-viewer/"><img alt="Website" src="https://img.shields.io/website?url=https%3A%2F%2Fanuradhawick.com%2Fmesh-viewer%2F"></a>
+  <a href="https://anuradhawick.com/meshviewer/"><img alt="Website" src="https://img.shields.io/website?url=https%3A%2F%2Fanuradhawick.com%2Fmeshviewer%2F"></a>
 </p>
 
 ---
@@ -66,8 +66,8 @@ Requirements: the [nsh](https://nsh.dev) CLI, GTK 4.14+ (Ubuntu 24.04+, Debian 1
 
 ```sh
 curl -fsSL https://nsh.dev/install.sh | sh     # install the nsh CLI
-git clone https://github.com/anuradhawick/mesh-viewer
-cd mesh-viewer
+git clone https://github.com/anuradhawick/meshviewer
+cd meshviewer
 nsh run .
 ```
 
@@ -81,7 +81,7 @@ seconds.
 ```
 
 Packages the app (`nsh package --target linux`) and installs it for the current user, no root: the runner to
-`~/.local/opt/mesh-viewer`, a `meshviewer` symlink in `~/.local/bin`, the `.desktop` entry to
+`~/.local/opt/meshviewer`, a `meshviewer` symlink in `~/.local/bin`, the `.desktop` entry to
 `~/.local/share/applications` and the icon to `~/.local/share/icons/hicolor`. The entry declares `MimeType`
 associations for the supported formats (from `nsh.json` `fileTypes`), so the desktop opens mesh files with the app.
 
@@ -122,7 +122,7 @@ nsh test       # headless app tests
 
 A single-page site lives in `web/` and is published to GitHub Pages by
 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) on every push to `main`:
-**https://anuradhawick.github.io/mesh-viewer/**
+**https://anuradhawick.github.io/meshviewer/**
 
 ## Notes
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Install Mesh Viewer for the current user (no root):
-#   payload   -> ${XDG_DATA_HOME:-~/.local/share}/opt/mesh-viewer
+#   payload   -> ${XDG_DATA_HOME:-~/.local/share}/opt/meshviewer
 #   binary    -> ~/.local/bin/meshviewer (symlink)
 #   desktop   -> applications/com.anuradhawick.meshviewer.desktop
 #   icon      -> icons/hicolor/512x512/apps/com.anuradhawick.meshviewer.png
@@ -9,7 +9,7 @@ set -eu
 cd "$(dirname "$0")"
 
 app_id=com.anuradhawick.meshviewer
-app_name=mesh-viewer
+app_name=meshviewer
 
 xdg_data=${XDG_DATA_HOME:-$HOME/.local/share}
 apps_dir=$xdg_data/applications
