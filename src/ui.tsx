@@ -283,7 +283,7 @@ function ObjectRow(props: { obj: SceneObject; onColor: (color: string) => void }
       <ColorPicker
         value={o.color}
         onChange={(e) => props.onColor(e.value)}
-        class="flex-col gap-1"
+        class="flex-col gap-2"
         style={{ minWidth: 0 }}
       >
         <View class="flex-row items-center gap-2">
@@ -295,9 +295,10 @@ function ObjectRow(props: { obj: SceneObject; onColor: (color: string) => void }
           <ColorSlider
             colorSpace="hsb"
             channel="hue"
-            class="h-4 flex-1"
-            trackClass="h-1.5 rounded-full"
-            thumbClass="size-3 rounded-full border border-background"
+            fillThumb
+            class="h-6 flex-1 px-2"
+            trackClass="h-2 rounded-full"
+            thumbClass="size-4 rounded-full border-2 border-background shadow-sm"
             accessibilityLabel={`${o.name} hue`}
           />
           <ColorField
