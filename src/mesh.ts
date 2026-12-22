@@ -25,6 +25,11 @@ export function triCount(mesh: Mesh): number {
   return mesh.indices ? mesh.indices.length / 3 : mesh.positions.length / 9;
 }
 
+/** Vertex count of a mesh. */
+export function vertexCount(mesh: Mesh): number {
+  return mesh.positions.length / 3;
+}
+
 export const MESH_EXTENSIONS = ["obj", "stl", "ply", "glb", "gltf", "off"];
 
 /** Parse mesh bytes by extension, sniffing content when the extension is missing. */

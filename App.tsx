@@ -1,9 +1,12 @@
 // Mesh Viewer — a simple multi-tab viewer for common mesh formats (OBJ, STL, PLY, GLB, OFF).
 
-import { mount, Text, View } from "nsh";
-import { Sidebar, StatusBar, TopBar, Viewport } from "./src/ui";
-import { activeDoc, docs, dragging, initTheme, newEmptyDoc, addDroppedToActive } from "./src/state";
-import { MESH_EXTENSIONS } from "./src/mesh";
+import { mount, View } from "nsh";
+import { EmptyState } from "./src/components/EmptyState";
+import { Sidebar } from "./src/components/Sidebar";
+import { StatusBar } from "./src/components/StatusBar";
+import { TopBar } from "./src/components/TopBar";
+import { Viewport } from "./src/components/Viewport";
+import { activeDoc, addDroppedToActive, docs, dragging, initTheme, newEmptyDoc } from "./src/state";
 
 function App() {
   initTheme();
@@ -37,15 +40,6 @@ function App() {
 /** The active document, for components that only render while one exists. */
 function requireDoc() {
   return activeDoc()!;
-}
-
-function EmptyState() {
-  return (
-    <View class="flex-1 items-center justify-center gap-2 p-6">
-      <Text class="text-lg text-foreground">Drop mesh files here to add them to the view</Text>
-      <Text class="text-sm text-muted-foreground">Supported: {MESH_EXTENSIONS.join(", ").toUpperCase()} — or use “Open…” above</Text>
-    </View>
-  );
 }
 
 mount(App);
