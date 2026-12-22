@@ -16,7 +16,7 @@ import { type Camera, DEFAULT_CAMERA } from "./camera";
 import { type ViewFlags, DEFAULT_FLAGS } from "./render";
 import { bytesOf, loadMeshAt } from "./io";
 import { initRecents, rememberRecentStl } from "./recents";
-import { defaultViewSettings, readPreferences, saveTheme, saveViewSettings, type ViewSettings } from "./preferences";
+import { readTheme, saveTheme } from "./preferences";
 
 export interface TabDoc {
   id: number;
@@ -31,8 +31,6 @@ const activeId = signal<number | null>(null);
 const statusMsg = signal<string>("");
 
 let nextId = 1;
-let preferredView = defaultViewSettings();
-let pendingView: Partial<ViewSettings> = {};
 let themeChosen = false;
 let preferenceLoad: Promise<void> | null = null;
 
@@ -68,7 +66,7 @@ function makeDoc(objects: SceneObject[]): TabDoc {
     name: docLabel(objects),
     objects,
     camera: signal<Camera>({ ...DEFAULT_CAMERA }),
-    flags: signal<ViewFlags>({ ...DEFAULT_FLAGS, ...preferredView }),
+    flags: signal<ViewFlags>({ ...DEFAULT_FLAGS }),
   };
 }
 
@@ -251,32 +249,17 @@ export function selectDoc(id: number): void {
 export function initPreferences(): Promise<void> {
   if (preferenceLoad) return preferenceLoad;
   const recents = initRecents().catch(() => setStatus("Could not restore recent files"));
-  const appearance = readPreferences().then(({ theme, view }) => {
+  const appearance = readTheme().then((theme) => {
     if (!themeChosen && theme) setColorScheme(theme);
-    preferredView = { ...view, ...pendingView };
-    for (const doc of docs()) {
-      doc.flags.update((flags) => ({ ...flags, ...preferredView }));
-    }
-  }).catch(() => setStatus("Could not restore preferences"));
+  }).catch(() => setStatus("Could not restore appearance preference"));
   preferenceLoad = Promise.all([appearance, recents]).then(() => {});
   return preferenceLoad;
-}
-
-/** Change the current view and remember applicable settings for future tabs. */
-export function setViewFlag<K extends keyof ViewFlags>(doc: TabDoc, key: K, value: ViewFlags[K]): void {
-  doc.flags.update((flags) => ({ ...flags, [key]: value }));
-  if (key === "colour") return; // colouring depends on the mesh's own attributes
-  const change = { [key]: value } as Partial<ViewSettings>;
-  pendingView = { ...pendingView, ...change };
-  preferredView = { ...preferredView, ...change };
-  void initPreferences().then(() => saveViewSettings(preferredView))
-    .catch(() => setStatus("Could not save view preferences"));
 }
 
 export function toggleTheme(): void {
   themeChosen = true;
   const next = colorScheme() === "dark" ? "light" : "dark";
   setColorScheme(next);
-  void initPreferences().then(() => saveTheme(next))
+  void saveTheme(next)
     .catch(() => setStatus("Could not save appearance preference"));
 }

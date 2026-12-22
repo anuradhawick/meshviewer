@@ -15,7 +15,7 @@ GTK 4 window on Linux.
 - **Scene**: RGB axis lines (X red, Y green, Z blue) and a grey shaded XY plane, each toggleable.
 - **Orientation cube** with an axis triad in the top-right — click it to reset the view.
 - **Orbit** by dragging the viewport, **zoom** with the mouse wheel, **pan** with middle-mouse drag or Shift/Alt-drag.
-- **Preferences** remembered between runs: light/dark mode, lighting, display mode, axes, XY plane and backface culling. New tabs inherit the last chosen view settings.
+- **Preferences** remembered between runs: light/dark mode and the recent STL list. Each tab starts with the built-in view defaults; its display settings are temporary.
 - Formats: **OBJ** (geometry; `mtl` materials not yet), **STL** (binary and ASCII), **PLY** (ascii, binary LE/BE; normals and colours), **GLB / glTF** (2.0, embedded buffers), **OFF** (incl. COFF face colours).
 
 ## Run
