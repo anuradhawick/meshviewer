@@ -8,6 +8,7 @@ mod obj;
 mod off;
 mod ply;
 mod stl;
+mod step;
 mod threemf;
 
 pub fn parse(name: &str, bytes: &[u8]) -> Result<MeshData, String> {
@@ -19,9 +20,12 @@ pub fn parse(name: &str, bytes: &[u8]) -> Result<MeshData, String> {
         "glb" | "gltf" => gltf::parse(bytes)?,
         "off" => off::parse(bytes)?,
         "3mf" => threemf::parse(bytes)?,
+        "step" | "stp" => step::parse(bytes)?,
         _ => {
             if stl::is_binary(bytes) {
                 stl::parse(bytes)?
+            } else if step::is_step(bytes) {
+                step::parse(bytes)?
             } else {
                 return Err(format!("Unsupported file type: {name}"));
             }

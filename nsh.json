@@ -6,6 +6,7 @@
   "nsh": ">=0.10",
   "icon": "assets/icon.png",
   "fileTypes": [
+    { "name": "STEP", "extensions": ["step", "stp"], "mimeTypes": ["model/step"] },
     { "name": "3MF", "extensions": ["3mf"], "mimeTypes": ["model/3mf"] },
     { "name": "STL", "extensions": ["stl"], "mimeTypes": ["model/stl"] },
     { "name": "OBJ", "extensions": ["obj"], "mimeTypes": ["model/obj"] },

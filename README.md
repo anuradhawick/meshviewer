@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>A simple, native viewer for common mesh formats.</strong><br>
-  OBJ · STL · 3MF · PLY · glTF / GLB · OFF in a native GTK 4 window on Linux, with GPU-rendered meshes.<br>
+  OBJ · STL · 3MF · PLY · glTF / GLB · OFF · STEP in a native GTK 4 window on Linux, with GPU-rendered meshes.<br>
   Built with <a href="https://nsh.dev">Native Shell</a> — TSX UI, native widgets, no Electron, no webview.
 </p>
 
@@ -59,6 +59,7 @@ inspect it. Choose solid or wireframe display, adjust lighting, and view several
 | **PLY** | ascii, binary LE/BE; normals and colours |
 | **glTF / GLB** | 2.0, embedded buffers |
 | **OFF** | incl. COFF face colours |
+| **STEP** | AP203 / AP214 / AP242 B-rep solids, tessellated on open |
 
 ## Install
 

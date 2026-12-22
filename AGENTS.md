@@ -4,7 +4,7 @@ Working notes for AI coding agents in this repository. Human-facing docs: `READM
 
 ## What this is
 
-Mesh Viewer — a native Linux desktop mesh viewer (OBJ/STL/PLY/glTF/OFF) built with
+Mesh Viewer — a native Linux desktop mesh viewer (OBJ/STL/3MF/PLY/glTF/OFF/STEP) built with
 [Native Shell (nsh)](https://nsh.dev): TSX UI rendered by native GTK 4 widgets, mesh parsing and rendering in a Rust
 nshm extension (`ext/mesh-native`, wgpu). Not Electron, not a webview.
 
