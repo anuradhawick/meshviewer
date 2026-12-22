@@ -58,7 +58,7 @@ impl MeshNative {
         use nsh_core::file_dialog::{FileFilter, OpenDialog};
         let dialog = OpenDialog::files()
             .multiple(true)
-            .filter(FileFilter::new("Meshes", ["stl", "obj", "ply", "glb", "gltf", "off"]));
+            .filter(FileFilter::new("Meshes", ["stl", "obj", "ply", "glb", "gltf", "off", "3mf"]));
         let paths = nsh_core::element::pick_paths(dialog).await?.unwrap_or_default();
         Ok(paths.into_iter().map(|path| path.to_string_lossy().into_owned()).collect())
     }

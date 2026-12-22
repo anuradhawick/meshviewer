@@ -8,6 +8,7 @@ mod obj;
 mod off;
 mod ply;
 mod stl;
+mod threemf;
 
 pub fn parse(name: &str, bytes: &[u8]) -> Result<MeshData, String> {
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
@@ -17,6 +18,7 @@ pub fn parse(name: &str, bytes: &[u8]) -> Result<MeshData, String> {
         "ply" => ply::parse(bytes)?,
         "glb" | "gltf" => gltf::parse(bytes)?,
         "off" => off::parse(bytes)?,
+        "3mf" => threemf::parse(bytes)?,
         _ => {
             if stl::is_binary(bytes) {
                 stl::parse(bytes)?

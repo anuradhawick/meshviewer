@@ -1,11 +1,12 @@
 {
   "name": "MeshViewer",
   "id": "com.anuradhawick.meshviewer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "build": 1,
   "nsh": ">=0.10",
   "icon": "assets/icon.png",
   "fileTypes": [
+    { "name": "3MF", "extensions": ["3mf"], "mimeTypes": ["model/3mf"] },
     { "name": "STL", "extensions": ["stl"], "mimeTypes": ["model/stl"] },
     { "name": "OBJ", "extensions": ["obj"], "mimeTypes": ["model/obj"] },
     { "name": "PLY", "extensions": ["ply"], "mimeTypes": ["model/ply"] },

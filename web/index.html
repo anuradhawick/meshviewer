@@ -6,13 +6,13 @@
     <title>Mesh Viewer — a simple, native viewer for common mesh formats</title>
     <meta
       name="description"
-      content="Mesh Viewer is a simple, native viewer for common mesh formats: OBJ, STL, PLY, glTF/GLB and OFF. Native GTK 4 on Linux, GPU rendering, drag & drop, tabs."
+      content="Mesh Viewer is a simple, native viewer for common mesh formats: OBJ, STL, 3MF, PLY, glTF/GLB and OFF. Native GTK 4 on Linux, GPU rendering, drag & drop, tabs."
     />
     <link rel="icon" type="image/png" href="./icon.png" />
     <meta property="og:title" content="Mesh Viewer" />
     <meta
       property="og:description"
-      content="A simple, native viewer for common mesh formats — OBJ, STL, PLY, glTF/GLB, OFF."
+      content="A simple, native viewer for common mesh formats — OBJ, STL, 3MF, PLY, glTF/GLB, OFF."
     />
     <meta property="og:image" content="./icon.png" />
     <style>
@@ -384,12 +384,17 @@
           <div class="chips">
             <span class="chip"><b>OBJ</b> geometry</span>
             <span class="chip"><b>STL</b> binary &amp; ASCII</span>
+            <span class="chip"><b>3MF</b> meshes &amp; assemblies</span>
             <span class="chip"
               ><b>PLY</b> ascii, binary LE/BE · normals &amp; colours</span
             >
             <span class="chip"><b>GLB / glTF</b> 2.0, embedded buffers</span>
             <span class="chip"><b>OFF</b> incl. COFF face colours</span>
           </div>
+          <p class="note">
+            3MF import preserves mesh assemblies, units and transforms, including
+            nested components. Materials, textures and slicer settings are not displayed.
+          </p>
         </div>
       </section>
 
@@ -464,15 +469,23 @@
         <div class="wrap">
           <h2>Install</h2>
           <p class="sub">
-            From a checkout, with the
-            <a href="https://nsh.dev" style="color: inherit">nsh</a> CLI:
+            Download a Linux x86_64 package from
+            <a href="https://github.com/anuradhawick/meshviewer/releases">GitHub Releases</a>.
+            Choose the Debian package for desktop integration, or the AppImage to run directly.
           </p>
-          <pre
-            class="code"
-          ><span class="prompt">$ </span><span class="cmd">nsh run .</span></pre>
+          <h3>Debian / Ubuntu</h3>
+          <pre class="code"><span class="prompt">$ </span><span class="cmd">sudo apt install ./meshviewer_*.deb</span></pre>
           <p class="note">
-            Needs GTK 4.14+ (Ubuntu 24.04+, Debian 13+, Fedora 40+) and a GPU
-            adapter.
+            Adds Mesh Viewer to your application menu and Open With choices for
+            supported mesh files. Your default file associations stay unchanged.
+          </p>
+          <h3>AppImage</h3>
+          <pre class="code"><span class="prompt">$ </span><span class="cmd">chmod +x MeshViewer-x86_64.AppImage</span>
+<span class="prompt">$ </span><span class="cmd">./MeshViewer-x86_64.AppImage</span></pre>
+          <p class="note">
+            Requires a GPU and GTK 4.14+ (Ubuntu 24.04 or a compatible newer system).
+            The AppImage also uses your system's WebKitGTK 6.0. On Ubuntu, install
+            <code>libgtk-4-1</code> and <code>libwebkitgtk-6.0-4</code> if needed.
           </p>
         </div>
       </section>

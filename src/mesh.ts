@@ -22,4 +22,4 @@ export function vertexCount(mesh: Mesh): number {
   return mesh.positions.length / 3;
 }
 
-export const MESH_EXTENSIONS = ["obj", "stl", "ply", "glb", "gltf", "off"];
+export const MESH_EXTENSIONS = ["obj", "stl", "ply", "glb", "gltf", "off", "3mf"];
