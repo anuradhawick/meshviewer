@@ -1,7 +1,6 @@
 // All mesh display modes use the native GPU renderer. Canvas draws only the gizmo.
 
 import { Canvas, type CanvasRenderingContext2D, computed, View, type MouseEvent } from "nsh";
-import { DEFAULT_CAMERA } from "../camera";
 import { palette } from "../palette";
 import { renderGizmo, sceneFrame } from "../render";
 import { type TabDoc } from "../state";
@@ -76,14 +75,9 @@ export function Viewport(props: { doc: () => TabDoc }) {
     renderGizmo(cx, s.width, s.height, props.doc().camera(), palette());
   };
 
-  // The doc is read through the accessor where it is used (props.doc()): a
-  // component body runs once, so a body-level snapshot of the doc would freeze
-  // the renderer's props — the × removal wrote a fresh doc, but nothing
-  // followed it. Prop expressions that call the accessor are bindings that
-  // update natively. The scene frame is one computed read by three props: it
-  // walks every vertex, and computed runs it once per change, not once per prop.
+  // Read the current document reactively; compute its frame once per object-list change.
   const doc = props.doc;
-  const frame = computed(() => sceneFrame(doc().objects));
+  const frame = computed(() => sceneFrame(doc().objects()));
 
   return (
     <View
@@ -104,7 +98,7 @@ export function Viewport(props: { doc: () => TabDoc }) {
       onMouseLeave={() => { mousePosition = null; }}
     >
       <GpuScene
-        meshes={doc().objects.map((o) => ({ id: String(o.id), color: o.color }))}
+        meshes={doc().objects().map((o) => ({ id: String(o.id), color: o.color }))}
         yaw={doc().camera().yaw}
         pitch={doc().camera().pitch}
         zoom={doc().camera().zoom}
@@ -136,7 +130,7 @@ export function Viewport(props: { doc: () => TabDoc }) {
       <View
         style={{ position: "absolute", top: 8, right: 8, width: 96, height: 96 }}
         role="button"
-        onPress={() => props.doc().camera.set({ ...DEFAULT_CAMERA })}
+        onPress={() => props.doc().resetView()}
         accessibilityLabel="Orientation cube — click to reset the view"
       >
         <Canvas draw={drawGizmo} style={{ width: 96, height: 96 }} />

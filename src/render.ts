@@ -2,7 +2,7 @@
 import type { CanvasRenderingContext2D } from "nsh";
 import { MeshNative } from "mesh-native";
 import { type Bounds, type V3, boundsOf } from "./geometry";
-import { f32View } from "./io";
+import { bytesOf, f32View } from "./io";
 import { type SceneObject } from "./scene";
 import { type Camera, rotationMatrix } from "./camera";
 
@@ -41,15 +41,6 @@ export interface Palette {
 
 let nativeBoundsBroken = false;
 const boundsCache = new WeakMap<Float32Array, Bounds>();
-function bytesOf(t: ArrayBufferView): Uint8Array {
-  return new Uint8Array(t.buffer, t.byteOffset, t.byteLength);
-}
-
-// The scene's bounds depend only on the object list: cache them by its identity
-// (a new list means a structural change, so the cache misses once).
-let cacheObjs: SceneObject[] | null = null;
-let cacheBounds: Bounds = { center: [0, 0, 0], radius: 1, size: [0, 0, 0] };
-
 /** One object's bounds: native when the extension is there (a large mesh's
  * bounds is a per-vertex loop the interpreter must not pay), the JS loop
  * otherwise. */
@@ -78,19 +69,16 @@ function objectBounds(pos: Float32Array): Bounds {
 
 /**
  * Union bounds of every object in the scene: objects keep their model-space
- * positions and scales as loaded, and the view fits the whole union. Cached by
- * the object list's identity.
+ * positions and scales as loaded, and the view fits the whole union.
  */
 function sceneBounds(objects: SceneObject[]): Bounds {
-  if (objects === cacheObjs) return cacheBounds;
-  cacheObjs = objects;
   const bs: Bounds[] = [];
   for (const o of objects) {
     if (o.mesh.positions.length > 0) bs.push(objectBounds(o.mesh.positions));
   }
-  if (bs.length === 0) return cacheBounds = { center: [0, 0, 0], radius: 1, size: [0, 0, 0] };
-  let min: V3 = [Infinity, Infinity, Infinity];
-  let max: V3 = [-Infinity, -Infinity, -Infinity];
+  if (bs.length === 0) return { center: [0, 0, 0], radius: 1, size: [0, 0, 0] };
+  const min: V3 = [Infinity, Infinity, Infinity];
+  const max: V3 = [-Infinity, -Infinity, -Infinity];
   for (const b of bs) {
     for (let k = 0; k < 3; k++) {
       if (b.center[k] - b.size[k] / 2 < min[k]) min[k] = b.center[k] - b.size[k] / 2;
@@ -100,8 +88,7 @@ function sceneBounds(objects: SceneObject[]): Bounds {
   const center: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
   const size: V3 = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
   // Half the union box diagonal encloses every vertex at every camera angle.
-  cacheBounds = { center, radius: Math.hypot(...size) / 2 || 1, size };
-  return cacheBounds;
+  return { center, radius: Math.hypot(...size) / 2 || 1, size };
 }
 
 /**

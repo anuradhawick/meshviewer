@@ -10,10 +10,8 @@ export interface SceneObject {
   /** The object's colour as `#rrggbb`; the renderer shades it by brightness. */
   color: string;
   mesh: Mesh;
-  /** The file path this object was dropped from, or null (picker / empty). */
-  path: string | null;
-  /** The file size in bytes, for the picker's dedupe-by-name+size. */
-  size: number;
+  /** The source file's path. */
+  path: string;
 }
 
 let nextObjectId = 1;

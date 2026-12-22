@@ -32,14 +32,3 @@ export function rotationMatrix(yaw: number, pitch: number): number[] {
     cy * cp, -sy * cp, sp,
   ];
 }
-
-/**
- * The screen scale that fits a mesh into a (w, h) viewport with a margin.
- * Rotation-invariant: it depends on the viewport only, never on the projected
- * bounding box, so the model keeps a steady size while it orbits. The mesh is
- * normalised to unit half-extent before projection, so the fit is a plain
- * margin over half the viewport.
- */
-export function fitScale(w: number, h: number): number {
-  return Math.min(w * 0.82, h * 0.82) / 2;
-}

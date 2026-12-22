@@ -62,11 +62,6 @@ export function chipLook(on: boolean): string {
     : "rounded-(--radius) px-2 py-1 hover:bg-foreground/10";
 }
 
-/** A text button: quiet until hovered. */
-export function btnLook(): string {
-  return "rounded-(--radius) border border-foreground/20 px-3 py-1 hover:bg-foreground/10";
-}
-
 /** A labelled row whose trailing edge holds a control: hover fills, presses dim. */
 export function rowLook(): string {
   return "flex-row items-center justify-between py-0.5";

@@ -1,21 +1,18 @@
 // The two file destinations share drag feedback, but own their drop handlers.
 // The overlay never takes pointer input or changes the size of its content.
-import { signal, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { dropZoneLook, tabDropLook } from "../palette";
 
-export type DropTarget = "viewport" | "tabs" | `tab:${number}`;
-const activeTarget = signal<DropTarget | null>(null);
+import { appState, type DropTarget } from "../state";
 
 type DropHandler = (event: { uris: string[] }) => Promise<void>;
 
 export function fileDropHandlers(target: DropTarget, onDrop: DropHandler) {
   return {
-    onFileDragEnter: () => activeTarget.set(target),
-    onFileDragLeave: () => {
-      if (activeTarget() === target) activeTarget.set(null);
-    },
+    onFileDragEnter: () => appState.ui.drag.enter(target),
+    onFileDragLeave: () => appState.ui.drag.leave(target),
     onFileDrop: (event: { uris: string[] }) => {
-      activeTarget.set(null);
+      appState.ui.drag.clear();
       void onDrop(event);
     },
   };
@@ -36,9 +33,9 @@ function TabDropOutline(props: { active: boolean; testID: string }) {
   );
 }
 
-export function TabDropHint(props: { id: number }) {
+export function TabDropHint(props: { id: string }) {
   return (
-    <If when={activeTarget() === `tab:${props.id}`}>
+    <If when={appState.ui.drag.target() === `tab:${props.id}`}>
       <TabDropOutline active={true} testID={`drop-hint-tab-${props.id}`} />
     </If>
   );
@@ -58,10 +55,10 @@ export function DropZone(props: {
       {...fileDropHandlers(props.target, props.onDrop)}
     >
       {props.children}
-      <If when={props.target === "viewport" && activeTarget() !== null}>
+      <If when={props.target === "viewport" && appState.ui.drag.target() !== null}>
         <View
           testID={`drop-hint-${props.target}`}
-          class={dropZoneLook(activeTarget() === props.target).frame}
+          class={dropZoneLook(appState.ui.drag.target() === props.target).frame}
           style={{
             pointerEvents: "none",
             position: "absolute",
@@ -69,7 +66,7 @@ export function DropZone(props: {
             right: 8,
             bottom: 8,
             left: 8,
-            boxShadow: dropZoneLook(activeTarget() === props.target).glow,
+            boxShadow: dropZoneLook(appState.ui.drag.target() === props.target).glow,
           }}
         >
           <View class="rounded-(--radius) bg-background px-5 py-3 gap-1 items-center">
@@ -86,7 +83,7 @@ export function DropZone(props: {
 /** A temporary destination beside the real tabs; it never creates a document. */
 export function NewTabDropHint() {
   return (
-    <If when={activeTarget() !== null}>
+    <If when={appState.ui.drag.target() !== null}>
       <View
         testID="drop-hint-tabs"
         accessibilityLabel="Drop files to open new tabs"
@@ -100,7 +97,7 @@ export function NewTabDropHint() {
       >
         <Text class="text-sm text-primary">+</Text>
         <Text class="text-sm font-semibold text-primary">New Tab</Text>
-        <TabDropOutline active={activeTarget() === "tabs"} testID="drop-outline-new-tab" />
+        <TabDropOutline active={appState.ui.drag.target() === "tabs"} testID="drop-outline-new-tab" />
       </View>
     </If>
   );

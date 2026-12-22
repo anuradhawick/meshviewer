@@ -38,24 +38,27 @@ nsh check                     # Rust and TypeScript checks
 | File | What it is |
 | --- | --- |
 | `App.tsx` | Window layout: top bar, viewport + sidebar, empty state, drop handling |
-| `src/mesh.ts` | Mesh model and the OBJ / STL / PLY / GLB / OFF parsers, normals — pure, no UI |
+| `src/mesh.ts` | Mesh model and counts; format parsing lives in the native extension |
 | `src/scene.ts` | The scene model: objects (id, name, colour, mesh) and the distinct-by-default random colours |
 | `ext/mesh-native/src/gpu.rs` | GPU renderer: perspective, depth testing, shading, wireframe, axes and XY plane |
 | `src/render.ts` | Cached scene bounds and the Canvas orientation cube |
-| `src/state.ts` | Signals: open documents (tabs) as object lists, active tab, theme, drop routing |
+| `src/state.ts` | `appState = State()`: the single entry point for application state |
+| `src/state/` | Tabs and mesh lifetimes, theme/recents preferences, transient UI state, shared file actions |
 | `src/palette.ts` | Theme colours and the shared control looks (switch, chip, button, tab, tooltip) |
 | `src/components/` | UI components: two file drop zones, tab bar, viewport, side panel, controls |
 | `src/testFixtures.ts` | Generated base64 fixtures for tests |
 
 ## Notes
 
+- Components use `appState.tabs`, `.preferences`, `.ui` and `.files`. Documents keep stable UUIDs;
+  their labels derive from their objects. Only theme and the last 50 unique STL paths are persisted.
+
 - All mesh display modes use the native wgpu renderer. Mesh buffers are uploaded once per object;
   orbit, pan, zoom and display changes update uniforms. Solid surfaces use a depth buffer;
   wireframe edges are generated in the fragment shader, without CPU projection or sorting.
   Indexed meshes are expanded to triangle vertices once on upload to support these edges
   (24 GPU bytes per triangle corner). Canvas draws only the orientation cube. A GPU adapter is required.
-- Dropped files are read through `fs/promises.readFile` — the runtime grants the dropped paths for the run, so the app
-  needs no `capabilities` block (an app without one may do everything; see nsh.dev/docs/sandbox-and-capabilities).
+- Mesh files are read and parsed by the Rust extension off the engine thread.
 - **Drag & drop on Linux**: file-manager drags (XDG sources offering `text/uri-list`) reach the app and open the file —
   verified end-to-end on GTK against real X11 XDND drag sources (the file-manager and Chromium message layouts).
   Dragging a file link out of a web

@@ -1,9 +1,8 @@
 // Tabs accept added meshes; New Tab opens a fresh view. The toolbar also
 // holds buttons to open files, add meshes, reset the view and change theme.
 
-import { colorScheme, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Tab, Tabs } from "nsh/base";
-import { DEFAULT_CAMERA } from "../camera";
 import resetIcon from "../icons/reset_view.svg";
 import addIcon from "../icons/add.svg";
 import darkIcon from "../icons/dark_mode.svg";
@@ -11,19 +10,7 @@ import folderIcon from "../icons/folder_open.svg";
 import layersIcon from "../icons/layers.svg";
 import lightIcon from "../icons/light_mode.svg";
 import { tabLook } from "../palette";
-import {
-  activeDoc,
-  activeId,
-  addPickedToActive,
-  addDroppedToDoc,
-  closeDoc,
-  docs,
-  newEmptyDoc,
-  openDroppedAsTabs,
-  openPicked,
-  selectDoc,
-  toggleTheme,
-} from "../state";
+import { appState } from "../state";
 import { DropZone, NewTabDropHint, fileDropHandlers, TabDropHint } from "./DropZone";
 import { RecentsMenu } from "./RecentsMenu";
 import { IconButton } from "./IconButton";
@@ -31,7 +18,7 @@ import { IconButton } from "./IconButton";
 export function TopBar() {
   return (
     <View class="flex-row items-center gap-2 border-b border-foreground/10 px-2 py-1">
-      <DropZone target="tabs" testID="tabstrip" onDrop={openDroppedAsTabs}>
+      <DropZone target="tabs" testID="tabstrip" onDrop={(event) => appState.files.drop(event.uris, { kind: "new-tabs" })}>
         <View class="flex-1 flex-row items-center gap-x-1" style={{ minWidth: 0 }}>
           <Tabs
             class="flex-row gap-x-1"
@@ -39,16 +26,17 @@ export function TopBar() {
             accessibilityLabel="Open meshes"
             orientation="horizontal"
           >
-            <Each of={docs()} key={(item) => item.id}>
+            <Each of={appState.tabs.items()} key={(item) => item.id}>
               {(item) => {
-                const doc = item();
+                const doc = item;
                 return (
                   <Tab
-                    {...fileDropHandlers(`tab:${doc.id}`, (event) => addDroppedToDoc(doc.id, event))}
-                    selected={doc.id === activeId()}
-                    onPress={() => selectDoc(doc.id)}
-                    accessibilityLabel={doc.name}
-                    class={tabLook(doc.id === activeId())}
+                    {...fileDropHandlers(`tab:${doc().id}`, (event) => appState.files.drop(event.uris, { kind: "tab", id: doc().id }))}
+                    testID={`tab-${doc().id}`}
+                    selected={doc().id === appState.tabs.activeId()}
+                    onPress={() => appState.tabs.select(doc().id)}
+                    accessibilityLabel={doc().name()}
+                    class={tabLook(doc().id === appState.tabs.activeId())}
                     style={{ position: "relative", flexShrink: 1, minWidth: 0 }}
                   >
                     <View
@@ -64,19 +52,19 @@ export function TopBar() {
                           minWidth: 30,
                         }}
                       >
-                        {doc.name}
+                        {doc().name()}
                       </Text>
                       <View
                         role="button"
-                        onPress={() => closeDoc(doc.id)}
-                        accessibilityLabel={`Close ${doc.name}`}
+                        onPress={() => appState.tabs.close(doc().id)}
+                        accessibilityLabel={`Close ${doc().name()}`}
                         class="rounded-(--radius) px-1 hover:bg-foreground/10"
                         style={{ flexShrink: 0 }}
                       >
                         <Text class="text-sm text-muted-foreground">×</Text>
                       </View>
                     </View>
-                    <TabDropHint id={doc.id} />
+                    <TabDropHint id={doc().id} />
                   </Tab>
                 );
               }}
@@ -86,35 +74,35 @@ export function TopBar() {
           <View class="flex-1" />
         </View>
       </DropZone>
-      <IconButton label="New empty tab" icon={addIcon} onPress={newEmptyDoc} />
+      <IconButton label="New empty tab" icon={addIcon} onPress={() => appState.tabs.create()} />
       <IconButton
         label="Open a mesh file"
         icon={folderIcon}
-        onPress={() => void openPicked()}
+        onPress={() => void appState.files.pick()}
       />
       <RecentsMenu />
       <IconButton
         label="Add meshes to the current view"
         icon={layersIcon}
-        onPress={() => void addPickedToActive()}
+        onPress={() => void appState.files.pick({ kind: "tab", id: appState.tabs.activeId() })}
         testID="add-to-view"
       />
-      <If when={activeDoc()}>
+      <If when={appState.tabs.active()}>
         <IconButton
           label="Reset view"
           icon={resetIcon}
-          onPress={() => activeDoc()?.camera.set({ ...DEFAULT_CAMERA })}
+          onPress={() => appState.tabs.active()?.resetView()}
           testID="reset-view"
         />
       </If>
       <IconButton
         label={
-          colorScheme() === "dark"
+          appState.preferences.theme() === "dark"
             ? "Switch to light mode"
             : "Switch to dark mode"
         }
-        icon={colorScheme() === "dark" ? lightIcon : darkIcon}
-        onPress={toggleTheme}
+        icon={appState.preferences.theme() === "dark" ? lightIcon : darkIcon}
+        onPress={appState.preferences.toggleTheme}
         testID="theme-toggle"
       />
     </View>
