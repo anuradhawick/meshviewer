@@ -1,0 +1,105 @@
+name: Release Linux packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (leave empty to use nsh.json)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      APPIMAGE_EXTRACT_AND_RUN: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate release version and check tag
+        id: release
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${REQUESTED_VERSION:-$(jq -r .version nsh.json)}"
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo 'Expected a version such as 0.1.0 or 0.2.0-beta.1' >&2
+            exit 1
+          fi
+          tag="v$version"
+          git check-ref-format "refs/tags/$tag"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "Tag $tag already exists; choose a new version." >&2
+            exit 1
+          else
+            result=$?
+            [[ "$result" == 2 ]] || exit "$result"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config clang lld libgtk-4-dev libwebkitgtk-6.0-dev libssl-dev libvulkan-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: '0.10.1'
+
+      - name: Install AppImage packaging tool
+        run: |
+          mkdir -p "$RUNNER_TEMP/appimage-tools"
+          gh release download --repo AppImage/appimagetool --pattern appimagetool-x86_64.AppImage --dir "$RUNNER_TEMP/appimage-tools"
+          chmod +x "$RUNNER_TEMP/appimage-tools/appimagetool-x86_64.AppImage"
+          echo "NSH_APPIMAGETOOL=$RUNNER_TEMP/appimage-tools/appimagetool-x86_64.AppImage" >> "$GITHUB_ENV"
+
+      - name: Check and package
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          nsh check
+          nsh package --target linux --format deb --app-version "$RELEASE_VERSION" --out dist
+          nsh package --target linux --format appimage --app-version "$RELEASE_VERSION" --out dist
+          test "$(find dist -maxdepth 1 -name '*.deb' | wc -l)" -eq 1
+          test "$(find dist -maxdepth 1 -name '*.AppImage' | wc -l)" -eq 1
+          cd dist
+          sha256sum ./*.deb ./*.AppImage > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64-${{ steps.release.outputs.tag }}
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Create tag and publish release
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" dist/*.deb dist/*.AppImage dist/SHA256SUMS \
+            --target "$GITHUB_SHA" --title "Mesh Viewer $RELEASE_TAG" --generate-notes --draft
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            gh release edit "$RELEASE_TAG" --draft=false --prerelease
+          else
+            gh release edit "$RELEASE_TAG" --draft=false
+          fi
