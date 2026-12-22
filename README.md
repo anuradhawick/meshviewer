@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-blue"></a>
-  <a href="https://anuradhawick.com/meshviewer/"><img alt="Website" src="https://img.shields.io/website?url=https%3A%2F%2Fanuradhawick.com%2Fmeshviewer%2F"></a>
+  <a href="https://anuradhawick.com/meshviewer/"><img alt="Website" src="https://img.shields.io/website?url=https%3A%2F%2Fanuradhawick.com%2Fmeshviewer%2F&up_message=anuradhawick.com%2Fmeshviewer"></a>
 </p>
 
 ---
