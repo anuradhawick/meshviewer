@@ -55,7 +55,7 @@ export function DropZone(props: {
       {...fileDropHandlers(props.target, props.onDrop)}
     >
       {props.children}
-      <If when={props.target === "viewport" && appState.ui.drag.target() !== null}>
+      <If when={props.target === "viewport" && appState.ui.drag.active()}>
         <View
           testID={`drop-hint-${props.target}`}
           class={dropZoneLook(appState.ui.drag.target() === props.target).frame}
@@ -83,7 +83,7 @@ export function DropZone(props: {
 /** A temporary destination beside the real tabs; it never creates a document. */
 export function NewTabDropHint() {
   return (
-    <If when={appState.ui.drag.target() !== null}>
+    <If when={appState.ui.drag.active()}>
       <View
         testID="drop-hint-tabs"
         accessibilityLabel="Drop files to open new tabs"

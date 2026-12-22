@@ -34,7 +34,7 @@ export function TopBar() {
       >
         <View
           class="flex-1 flex-row items-center gap-x-1"
-          style={{ minWidth: 0 }}
+          style={{ minWidth: 0, minHeight: 28 }}
         >
           <Tabs
             class="flex-row gap-x-1"
