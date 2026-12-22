@@ -1,10 +1,16 @@
-// Application state: open documents (tabs), the active tab and the theme.
-// Colours and control looks live in ./palette — the one source for both the
-// canvas and the JSX class strings.
+// Application state: open documents (tabs), the active tab and the theme. A
+// document is a view: a list of independent objects (scene.ts), each with its
+// own colour, plus the view's camera and display flags. Colours and control
+// looks live in ./palette — the one source for both the canvas and the JSX
+// class strings.
+//
+// Drop routing is by zone: files dropped on the window (App's root view — the
+// viewport, the sidebar, the status line) are added to the active view as
+// objects; files dropped on the tab strip open as their own tabs.
 
 import { type Signal, Picker, Storage, colorScheme, setColorScheme, computed, signal } from "nsh";
-import { type Mesh, MESH_EXTENSIONS } from "./mesh";
-import { type Transform, DEFAULT_TRANSFORM } from "./geometry";
+import { type Mesh, MESH_EXTENSIONS, triCount } from "./mesh";
+import { type SceneObject, newSceneObjectId, randomObjectColor } from "./scene";
 import { type Camera, DEFAULT_CAMERA } from "./camera";
 import { type ViewFlags, DEFAULT_FLAGS } from "./render";
 import { loadMeshAt, parseMeshBytes } from "./io";
@@ -12,11 +18,8 @@ import { loadMeshAt, parseMeshBytes } from "./io";
 export interface TabDoc {
   id: number;
   name: string;
-  size: number;
-  path: string | null;
-  mesh: Mesh;
+  objects: SceneObject[];
   camera: Signal<Camera>;
-  transform: Signal<Transform>;
   flags: Signal<ViewFlags>;
 }
 
@@ -36,26 +39,58 @@ export function setStatus(msg: string): void {
   if (msg !== "") setTimeout(() => statusMsg.set(""), 6000);
 }
 
-/** Open a document: a new tab, or a switch to the tab that already shows this file. */
-function addDoc(mesh: Mesh, size: number, path: string | null): void {
-  const doc: TabDoc = {
+/** The tab's label: the first object's name, plus a count once there are more. */
+function docLabel(objects: SceneObject[]): string {
+  if (objects.length === 0) return "Empty";
+  if (objects.length === 1) return objects[0].name;
+  return `${objects[0].name} +${objects.length - 1}`;
+}
+
+/** A scene object for a parsed mesh: fresh id, a distinct-by-default colour. */
+function sceneObject(mesh: Mesh, path: string | null, size: number): SceneObject {
+  return { id: newSceneObjectId(), name: mesh.name, color: randomObjectColor(), mesh, path, size };
+}
+
+/** A document over a list of objects, with its own camera and flags. */
+function makeDoc(objects: SceneObject[]): TabDoc {
+  return {
     id: nextId++,
-    name: mesh.name,
-    size,
-    path,
-    mesh,
+    name: docLabel(objects),
+    objects,
     camera: signal<Camera>({ ...DEFAULT_CAMERA }),
-    transform: signal<Transform>({ ...DEFAULT_TRANSFORM, scale: [...DEFAULT_TRANSFORM.scale], translate: [...DEFAULT_TRANSFORM.translate], rotate: [...DEFAULT_TRANSFORM.rotate] }),
     flags: signal<ViewFlags>({ ...DEFAULT_FLAGS }),
   };
+}
+
+/** A blank tab: the app's home page and a drop target. */
+export function newEmptyDoc(): void {
+  appendDoc(makeDoc([]));
+}
+
+function appendDoc(doc: TabDoc): void {
   docs.set([...docs(), doc]);
   activeId.set(doc.id);
   setStatus("");
 }
 
-/** A blank tab: the app's home page and a drop target — dropping a mesh file fills the empty one instead of adding a tab. */
-export function newEmptyDoc(): void {
-  addDoc({ name: "Empty", positions: new Float32Array(0) }, 0, null);
+/**
+ * Add objects to the active view, replacing that document under a fresh id:
+ * the tab strip keys each tab by id, and a keyed Each child is not re-run for
+ * a replaced object under the same key — under the old id the tab's label
+ * would keep reading the old name from its closure. Camera and flags signals
+ * carry over, so the view keeps its orientation while objects accumulate.
+ */
+function setDocObjects(added: SceneObject[]): void {
+  const cur = activeDoc();
+  if (!cur) {
+    appendDoc(makeDoc(added));
+    return;
+  }
+  const nid = nextId++;
+  docs.set(docs().map((d) => (d.id === cur.id ? { ...d, id: nid, name: docLabel([...d.objects, ...added]), objects: [...d.objects, ...added] } : d)));
+  activeId.set(nid);
+  const tris = added.reduce((s, o) => s + triCount(o.mesh), 0);
+  setStatus(`Added ${added.length} mesh${added.length === 1 ? "" : "es"} to the view — ${tris.toLocaleString()} triangles more`);
 }
 
 function errMessage(err: unknown): string {
@@ -64,16 +99,33 @@ function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Open files dropped on the window: `file:` URIs become paths, read natively. */
-export async function openDropped(e: { uris: string[] }): Promise<void> {
+/** Files dropped on the window (the viewport and sidebar zone): add them to the active view. Repeats are allowed — a view may hold the same file twice. */
+export async function addDroppedToActive(e: { uris: string[] }): Promise<void> {
   dragging.set(false);
-  let filledEmpty = false;
+  const added: SceneObject[] = [];
+  for (const uri of e.uris) {
+    const path = uriToPath(uri);
+    if (path === null) continue; // web links are not meshes
+    const name = path.split("/").pop() ?? path;
+    try {
+      const mesh = await loadMeshAt(path);
+      added.push(sceneObject(mesh, path, mesh.positions.byteLength));
+    } catch (err) {
+      setStatus(`Could not open ${name}: ${errMessage(err)}`);
+    }
+  }
+  if (added.length > 0) setDocObjects(added);
+}
+
+/** Files dropped on the tab strip: each opens as its own tab, deduped by path. */
+export async function openDroppedAsTabs(e: { uris: string[] }): Promise<void> {
+  dragging.set(false);
   for (const uri of e.uris) {
     const path = uriToPath(uri);
     if (path === null) continue; // web links are not meshes
     const name = path.split("/").pop() ?? path;
     // Dedupe by path before reading: an already-open file only switches tabs.
-    const existing = docs().find((d) => d.path === path);
+    const existing = docs().find((d) => d.objects.some((o) => o.path === path));
     if (existing) {
       activeId.set(existing.id);
       setStatus(`${name} is already open — switched to its tab`);
@@ -81,22 +133,7 @@ export async function openDropped(e: { uris: string[] }): Promise<void> {
     }
     try {
       const mesh = await loadMeshAt(path);
-      // The active empty tab is a drop target: the first dropped file fills it
-      // in place (the tab is replaced so the signals binding it re-render),
-      // further files open as their own tabs.
-      const empty = filledEmpty ? undefined : docs().find((d) => d.id === activeId() && d.mesh.positions.length === 0);
-      if (empty) {
-        filledEmpty = true;
-        // A fresh id: the tab strip keys each tab by id, and a keyed Each child
-        // is not re-run for a replaced object under the same key — under the
-        // old id the tab's label would keep reading "Empty" from its closure.
-        const nid = nextId++;
-        docs.set(docs().map((d) => (d.id === empty.id ? { ...d, id: nid, name, size: mesh.positions.byteLength, path, mesh } : d)));
-        activeId.set(nid);
-        setStatus("");
-      } else {
-        addDoc(mesh, mesh.positions.byteLength, path);
-      }
+      appendDoc(makeDoc([sceneObject(mesh, path, mesh.positions.byteLength)]));
     } catch (err) {
       setStatus(`Could not open ${name}: ${errMessage(err)}`);
     }
@@ -113,7 +150,7 @@ function uriToPath(uri: string): string | null {
   }
 }
 
-/** Open files through the system file picker. */
+/** Open files through the system file picker: each becomes its own tab. */
 export async function openPicked(): Promise<void> {
   try {
     const picked = await Picker.pickFiles({
@@ -128,7 +165,7 @@ export async function openPicked(): Promise<void> {
       const bytes = await f.file.bytes();
       // Dedupe: the picker exposes no absolute path (PickedFile has only
       // name/type/size/bytes), so match name+size (user decision 2026-12-21).
-      const existing = docs().find((d) => d.name === f.name && d.size === bytes.byteLength);
+      const existing = docs().find((d) => d.objects.some((o) => o.name === f.name && o.size === bytes.byteLength));
       if (existing) {
         activeId.set(existing.id);
         setStatus(`${f.name} is already open — switched to its tab`);
@@ -136,7 +173,7 @@ export async function openPicked(): Promise<void> {
       }
       try {
         const mesh = await parseMeshBytes(f.name, bytes);
-        addDoc(mesh, bytes.byteLength, null);
+        appendDoc(makeDoc([sceneObject(mesh, null, bytes.byteLength)]));
       } catch (err) {
         setStatus(`Could not open ${f.name}: ${errMessage(err)}`);
       }
@@ -144,6 +181,38 @@ export async function openPicked(): Promise<void> {
   } catch {
     // The user cancelled, or the picker is unavailable.
   }
+}
+
+/** Pick files to add to the active view as objects (the layers button). */
+export async function addPickedToActive(): Promise<void> {
+  try {
+    const picked = await Picker.pickFiles({
+      multiple: true,
+      filters: [{ name: "Meshes", extensions: MESH_EXTENSIONS }],
+    });
+    const added: SceneObject[] = [];
+    for (const f of picked) {
+      if (f.status === "tooLarge" || !f.file) {
+        setStatus(`${f.name} is too large`);
+        continue;
+      }
+      const bytes = await f.file.bytes();
+      try {
+        const mesh = await parseMeshBytes(f.name, bytes);
+        added.push(sceneObject(mesh, null, bytes.byteLength));
+      } catch (err) {
+        setStatus(`Could not open ${f.name}: ${errMessage(err)}`);
+      }
+    }
+    if (added.length > 0) setDocObjects(added);
+  } catch {
+    // The user cancelled, or the picker is unavailable.
+  }
+}
+
+/** Re-colour one object in its view. */
+export function setObjectColor(docId: number, objectId: number, color: string): void {
+  docs.set(docs().map((d) => (d.id === docId ? { ...d, objects: d.objects.map((o) => (o.id === objectId ? { ...o, color } : o)) } : d)));
 }
 
 export function closeDoc(id: number): void {
@@ -171,4 +240,3 @@ export function toggleTheme(): void {
   setColorScheme(next);
   Storage.setItem(THEME_KEY, next);
 }
-

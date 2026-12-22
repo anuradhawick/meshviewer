@@ -17,6 +17,11 @@ export interface Mesh {
   indices?: Uint32Array;
 }
 
+/** Triangle count of a mesh: indexed faces, or positions as a triangle soup. */
+export function triCount(mesh: Mesh): number {
+  return mesh.indices ? mesh.indices.length / 3 : mesh.positions.length / 9;
+}
+
 export const MESH_EXTENSIONS = ["obj", "stl", "ply", "glb", "gltf", "off"];
 
 /** Parse mesh bytes by extension, sniffing content when the extension is missing. */

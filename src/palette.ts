@@ -24,7 +24,6 @@ import { type Palette } from "./render";
  */
 export const palette = computed<Palette>(() => ({
   bg: token("background"),
-  face: token("info"),
   wire: token("border"),
   plane: "rgba(150,150,150,0.18)",
   planeEdge: "rgba(150,150,150,0.5)",

@@ -5,15 +5,15 @@ GTK 4 window on Linux.
 
 ## Features
 
-- **Tabs** across the top — one per open mesh, `×` closes a tab. Dropping a file that is already open switches to its tab.
-- **Drag & drop** mesh files onto the window, or use **Open…** (system file picker).
+- **Tabs** across the top — one per open mesh, `×` closes a tab. Dropping files onto the tab strip opens them as new tabs; dropping an already-open file switches to its tab.
+- **Drag & drop, by zone**: files dropped on the viewport or sidebar are added to the current view as objects (multi-drop stacks them, repeats allowed); files dropped on the tab strip open as new tabs. **Add to view…** (layers) and **Open…** (folder) pick through the system file picker.
+- **Objects per view**: a view holds any number of meshes as separate objects; each object gets a distinct random colour by default, pickable per object (hue slider or hex field).
 - **Lighting**: flat, Lambert, two-sided.
 - **Colouring**: solid, by face normal, or vertex colours (PLY).
 - **Display**: solid, wireframe, or solid + wire; backface culling toggle.
 - **Scene**: RGB axis lines (X red, Y green, Z blue) and a grey shaded XY plane, each toggleable.
-- **Mesh operations**: per-axis scale, move and rotate (degrees, X→Y→Z order), with reset.
 - **Orientation cube** with an axis triad in the top-right — click it to reset the view.
-- **Orbit** by dragging the viewport, **zoom** with the mouse wheel.
+- **Orbit** by dragging the viewport, **zoom** with the mouse wheel, **pan** with Shift/Alt-drag.
 - **Light/dark mode**, remembered between runs.
 - Formats: **OBJ** (geometry; `mtl` materials not yet), **STL** (binary and ASCII), **PLY** (ascii, binary LE/BE; normals and colours), **GLB / glTF** (2.0, embedded buffers), **OFF** (incl. COFF face colours).
 
@@ -29,8 +29,7 @@ The Linux runtime needs GTK 4.14+ (Ubuntu 24.04+, Debian 13+, Fedora 40+). Insta
 ## Test
 
 ```sh
-nsh test                      # headless: parsers + the drop-to-tab flow
-DISPLAY=:99 nsh test shot.test.tsx --target linux   # visual check, writes shot-*.png
+nsh test                      # headless: parsers + the drop-zone flows
 ```
 
 `fixtures/` holds sample meshes; `src/testFixtures.ts` embeds them as base64 for the headless tests.
@@ -40,9 +39,11 @@ DISPLAY=:99 nsh test shot.test.tsx --target linux   # visual check, writes shot-
 | File | What it is |
 | --- | --- |
 | `App.tsx` | Window layout: top bar, viewport + sidebar, empty state, drop handling |
-| `src/mesh.ts` | Mesh model and the OBJ / STL / PLY / GLB / OFF parsers, transforms, normals — pure, no UI |
-| `src/render.ts` | Software renderer: orbit camera, perspective, painter's sort, shading, wireframe, axes, XY plane, orientation cube |
-| `src/state.ts` | Signals: open documents (tabs), active tab, theme, palette |
+| `src/mesh.ts` | Mesh model and the OBJ / STL / PLY / GLB / OFF parsers, normals — pure, no UI |
+| `src/scene.ts` | The scene model: objects (id, name, colour, mesh) and the distinct-by-default random colours |
+| `src/render.ts` | Software renderer: orbit camera, perspective, painter's sort across all objects, shading, wireframe, axes, XY plane, orientation cube |
+| `src/state.ts` | Signals: open documents (tabs) as object lists, active tab, theme, drop routing |
+| `src/palette.ts` | Theme colours and the shared control looks (switch, chip, button, tab, tooltip) |
 | `src/ui.tsx` | UI components: tab bar, viewport, side panel, controls |
 | `src/testFixtures.ts` | Generated base64 fixtures for tests |
 

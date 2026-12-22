@@ -1,10 +1,11 @@
 // UI components: tab bar, 3D viewport, side panel and small controls.
 
 import { type CanvasRenderingContext2D, Canvas, Image, type ImageAsset, Text, View, colorScheme } from "nsh";
-import { NumberInput, Switch, Tab, Tabs, Tooltip } from "nsh/base";
+import { ColorField, ColorPicker, ColorSlider, ColorSwatch, Switch, Tab, Tabs, Tooltip } from "nsh/base";
 import addIcon from "./icons/add.svg";
 import darkIcon from "./icons/dark_mode.svg";
 import folderIcon from "./icons/folder_open.svg";
+import layersIcon from "./icons/layers.svg";
 import lightIcon from "./icons/light_mode.svg";
 import {
   type ColourMode,
@@ -14,18 +15,22 @@ import {
   renderScene,
   renderGizmo,
 } from "./render";
-import { type Mesh } from "./mesh";
-import { type Transform, type V3, DEFAULT_TRANSFORM } from "./geometry";
+import { triCount } from "./mesh";
+import { type SceneObject } from "./scene";
 import { type Camera, DEFAULT_CAMERA } from "./camera";
 import {
   type TabDoc,
   activeDoc,
   activeId,
+  addPickedToActive,
   closeDoc,
   docs,
+  dragging,
   newEmptyDoc,
+  openDroppedAsTabs,
   openPicked,
   selectDoc,
+  setObjectColor,
   statusMsg,
   toggleTheme,
 } from "./state";
@@ -75,40 +80,6 @@ export function ToggleRow(props: { label: string; checked: boolean; onChange: (v
       />
     </View>
   );
-}
-
-/** One transform group: a label plus three numeric fields (X, Y, Z). */
-export function VecRow(props: { label: string; value: V3; step: number; onChange: (v: V3) => void }) {
-  const set = (k: number, v: number | null) => {
-    if (v === null || !Number.isFinite(v)) return;
-    const next: V3 = [...props.value];
-    next[k] = v;
-    props.onChange(next);
-  };
-  return (
-    <View class="flex-row items-center gap-2 py-0.5">
-      <Text class="w-14 text-sm text-foreground">{props.label}</Text>
-      {(["X", "Y", "Z"] as const).map((axis, k) => (
-        <View class="flex-1 flex-row items-center gap-1">
-          <Text class="text-xs text-muted-foreground">{axis}</Text>
-          <View class="flex-1">
-            <NumberInput
-              value={props.value[k]}
-              step={props.step}
-              onChange={(e) => set(k, e.value)}
-              accessibilityLabel={`${props.label} ${axis}`}
-              inputClass="border border-foreground/20 rounded-(--radius) px-1 py-0.5 text-xs text-foreground"
-            />
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** Triangle count of a mesh: indexed faces, or positions as a triangle soup. */
-function triCount(mesh: Mesh): number {
-  return mesh.indices ? mesh.indices.length / 3 : mesh.positions.length / 9;
 }
 
 /** A section header in the side panel. */
@@ -202,7 +173,7 @@ export function Viewport(props: { doc: () => TabDoc }) {
   const draw = (cx: CanvasRenderingContext2D, s: { width: number; height: number }) => {
     size = s;
     const doc = activeDoc();
-    if (doc) renderScene(cx, s.width, s.height, doc.mesh, doc.transform(), doc.camera(), doc.flags(), palette());
+    if (doc) renderScene(cx, s.width, s.height, doc.objects, doc.camera(), doc.flags(), palette());
   };
 
   const drawGizmo = (cx: CanvasRenderingContext2D, s: { width: number; height: number }) => {
@@ -244,13 +215,15 @@ export function Sidebar(props: { doc: () => TabDoc }) {
   const setFlag = <K extends keyof ViewFlags>(key: K, value: ViewFlags[K]) =>
     doc().flags.update((f) => ({ ...f, [key]: value }));
 
-  const setTransform = (key: keyof Transform) => (v: V3) => doc().transform.update((t) => ({ ...t, [key]: v }));
+  const objects = doc().objects;
+  const verts = objects.reduce((s, o) => s + o.mesh.positions.length / 3, 0);
+  const tris = objects.reduce((s, o) => s + triCount(o.mesh), 0);
 
   return (
     <View class="w-64 border-l border-foreground/10 p-3" style={{ flexDirection: "column" }}>
       <Text class="text-sm font-semibold text-foreground">{doc().name}</Text>
       <Text class="text-xs text-muted-foreground">
-        {(doc().mesh.positions.length / 3).toLocaleString()} vertices · {triCount(doc().mesh).toLocaleString()} triangles
+        {verts.toLocaleString()} vertices · {tris.toLocaleString()} triangles
       </Text>
 
       <Section title="Lighting" />
@@ -263,7 +236,7 @@ export function Sidebar(props: { doc: () => TabDoc }) {
 
       <Section title="Colouring" />
       <Segmented<ColourMode>
-        options={doc().mesh.colors ? ["solid", "normal", "vertex"] : ["solid", "normal"]}
+        options={doc().objects.some((o) => o.mesh.colors) ? ["solid", "normal", "vertex"] : ["solid", "normal"]}
         value={doc().flags().colour}
         onChange={(v) => setFlag("colour", v)}
         labels={{ solid: "Solid", normal: "By normal", vertex: "Vertex colours" }}
@@ -282,28 +255,57 @@ export function Sidebar(props: { doc: () => TabDoc }) {
       <ToggleRow label="XY plane" checked={doc().flags().plane} onChange={(v) => setFlag("plane", v)} />
       <ToggleRow label="Backface culling" checked={doc().flags().cull} onChange={(v) => setFlag("cull", v)} />
 
-      <Section title="Scale" />
-      <VecRow label="Scale" value={doc().transform().scale} step={0.1} onChange={setTransform("scale")} />
-
-      <Section title="Move" />
-      <VecRow label="Move" value={doc().transform().translate} step={0.5} onChange={setTransform("translate")} />
-
-      <Section title="Rotate (degrees)" />
-      <VecRow label="Rotate" value={doc().transform().rotate} step={5} onChange={setTransform("rotate")} />
+      {objects.length > 0 && (
+        <>
+          <Section title={`Objects (${objects.length})`} />
+          {objects.map((o) => (
+            <ObjectRow obj={o} onColor={(c) => setObjectColor(doc().id, o.id, c)} />
+          ))}
+        </>
+      )}
 
       <View class="flex-row gap-2 pt-3">
-        <Btn
-          label="Reset transform"
-          onPress={() =>
-            doc().transform.set({
-              scale: [...DEFAULT_TRANSFORM.scale] as V3,
-              translate: [...DEFAULT_TRANSFORM.translate] as V3,
-              rotate: [...DEFAULT_TRANSFORM.rotate] as V3,
-            })
-          }
-        />
         <Btn label="Reset view" onPress={() => doc().camera.set({ ...DEFAULT_CAMERA })} />
       </View>
+    </View>
+  );
+}
+
+/**
+ * One object in the view's list: its name and triangle count, and the way to
+ * pick its colour — a `ColorPicker` wrapping a hue slider and a hex field,
+ * its swatch previewing the colour on the first line.
+ */
+function ObjectRow(props: { obj: SceneObject; onColor: (color: string) => void }) {
+  const o = props.obj;
+  return (
+    <View class="py-1">
+      <ColorPicker
+        value={o.color}
+        onChange={(e) => props.onColor(e.value)}
+        class="flex-col gap-1"
+        style={{ minWidth: 0 }}
+      >
+        <View class="flex-row items-center gap-2">
+          <ColorSwatch class="size-4 rounded-(--radius)" />
+          <Text class="flex-1 text-sm text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis", minWidth: 0 }}>{o.name}</Text>
+          <Text class="text-xs text-muted-foreground">{triCount(o.mesh).toLocaleString()} tris</Text>
+        </View>
+        <View class="flex-row items-center gap-2">
+          <ColorSlider
+            colorSpace="hsb"
+            channel="hue"
+            class="h-4 flex-1"
+            trackClass="h-1.5 rounded-full"
+            thumbClass="size-3 rounded-full border border-background"
+            accessibilityLabel={`${o.name} hue`}
+          />
+          <ColorField
+            class="w-24 border border-foreground/20 rounded-(--radius) px-1 py-0.5 text-xs text-foreground"
+            accessibilityLabel={`${o.name} hex`}
+          />
+        </View>
+      </ColorPicker>
     </View>
   );
 }
@@ -318,6 +320,10 @@ export function TopBar() {
         style={{ overflow: "hidden", minWidth: 0, flexShrink: 1 }}
         accessibilityLabel="Open meshes"
         orientation="horizontal"
+        testID="tabstrip"
+        onFileDrop={openDroppedAsTabs}
+        onFileDragEnter={() => dragging.set(true)}
+        onFileDragLeave={() => dragging.set(false)}
       >
         <Each of={docs()} key={(item) => item.id}>
           {(item) => {
@@ -349,6 +355,7 @@ export function TopBar() {
       </Tabs>
       <IconButton label="New empty tab" icon={addIcon} onPress={newEmptyDoc} />
       <IconButton label="Open a mesh file" icon={folderIcon} onPress={() => void openPicked()} />
+      <IconButton label="Add meshes to the current view" icon={layersIcon} onPress={() => void addPickedToActive()} testID="add-to-view" />
       <IconButton
         label={colorScheme() === "dark" ? "Switch to light mode" : "Switch to dark mode"}
         icon={colorScheme() === "dark" ? lightIcon : darkIcon}

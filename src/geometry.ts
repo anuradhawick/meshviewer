@@ -1,54 +1,7 @@
-// Pure 3D geometry: transforms, bounds, normals. No IO, no UI, no signals —
+// Pure 3D geometry: bounds, normals, triangulation. No IO, no UI, no signals —
 // everything here is a function of its arguments.
 
 export type V3 = [number, number, number];
-
-export interface Transform {
-  /** Per-axis scale factor. */
-  scale: V3;
-  /** Translation in mesh units. */
-  translate: V3;
-  /** Rotation in degrees, applied X then Y then Z. */
-  rotate: V3;
-}
-
-export const DEFAULT_TRANSFORM: Transform = {
-  scale: [1, 1, 1],
-  translate: [0, 0, 0],
-  rotate: [0, 0, 0],
-};
-
-/** Whether a transform leaves the geometry untouched (the renderer skips its copy). */
-export function isIdentityTransform(t: Transform): boolean {
-  return (
-    t.scale[0] === 1 && t.scale[1] === 1 && t.scale[2] === 1 &&
-    t.translate[0] === 0 && t.translate[1] === 0 && t.translate[2] === 0 &&
-    t.rotate[0] === 0 && t.rotate[1] === 0 && t.rotate[2] === 0
-  );
-}
-
-/** Apply a transform to a position buffer, returning a new buffer. */
-export function transformedPositions(src: Float32Array, t: Transform): Float32Array {
-  const out = new Float32Array(src.length);
-  const [sx, sy, sz] = t.scale;
-  const [tx, ty, tz] = t.translate;
-  const rx = (t.rotate[0] * Math.PI) / 180;
-  const ry = (t.rotate[1] * Math.PI) / 180;
-  const rz = (t.rotate[2] * Math.PI) / 180;
-  const cx = Math.cos(rx), sxr = Math.sin(rx);
-  const cy = Math.cos(ry), syr = Math.sin(ry);
-  const cz = Math.cos(rz), szr = Math.sin(rz);
-  for (let i = 0; i < src.length; i += 3) {
-    const x = src[i] * sx, y = src[i + 1] * sy, z = src[i + 2] * sz;
-    const y1 = y * cx - z * sxr, z1 = y * sxr + z * cx; // rotate X
-    const x2 = x * cy + z1 * syr, z2 = -x * syr + z1 * cy; // rotate Y
-    const x3 = x2 * cz - y1 * szr, y3 = x2 * szr + y1 * cz; // rotate Z
-    out[i] = x3 + tx;
-    out[i + 1] = y3 + ty;
-    out[i + 2] = z2 + tz;
-  }
-  return out;
-}
 
 export interface Bounds {
   center: V3;
@@ -104,10 +57,12 @@ export function computeNormals(positions: Float32Array, indices: Uint32Array): F
     }
   }
   for (let i = 0; i < normals.length; i += 3) {
-    const len = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
-    normals[i] /= len;
-    normals[i + 1] /= len;
-    normals[i + 2] /= len;
+    const len = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+    if (len > 0) {
+      normals[i] /= len;
+      normals[i + 1] /= len;
+      normals[i + 2] /= len;
+    }
   }
   return normals;
 }

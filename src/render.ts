@@ -1,26 +1,22 @@
 // Software 3D renderer on a Canvas 2D context: Z-up orbit camera, painter's
-// sort, flat shading, wireframe, axes and the XY build plate. Pure functions,
-// no signals.
+// sort, flat shading, wireframe, axes and the XY build plate. A view is a
+// scene of independent objects, each with its own colour; one depth sort and
+// one draw loop cover them all, so objects occlude each other correctly. Pure
+// functions, no signals.
 //
 // Performance notes (the renderer runs in QuickJS, an interpreter with no JIT):
 // per-frame buffers are module-level scratch arrays grown on demand and reused,
 // so a frame allocates nothing per vertex or per face; the solid colour mode
-// quantises face brightness to a precomputed table instead of building a CSS
-// colour string per face; the painter's sort is a counting sort over quantised
-// depth. The fit scale is rotation-invariant (it comes from the bounding
-// sphere, not the projected box), so the model keeps a steady size while it
-// orbits and zooming to a point is exact.
+// quantises face brightness to a precomputed table per object colour instead of
+// building a CSS colour string per face; the painter's sort is a counting sort
+// over quantised depth. The fit scale is rotation-invariant (it comes from the
+// scene's bounding sphere, not the projected box), so the model keeps a steady
+// size while it orbits and zooming to a point is exact.
 
 import type { CanvasRenderingContext2D } from "nsh";
-import {
-  type Bounds,
-  type Transform,
-  type V3,
-  boundsOf,
-  isIdentityTransform,
-  transformedPositions,
-} from "./geometry";
+import { type Bounds, type V3, boundsOf } from "./geometry";
 import { type Mesh, MESH_EXTENSIONS } from "./mesh";
+import { type SceneObject } from "./scene";
 import { type Camera, fitScale, rotationMatrix } from "./camera";
 
 export type Lighting = "flat" | "lambert" | "twoside";
@@ -47,7 +43,6 @@ export const DEFAULT_FLAGS: ViewFlags = {
 
 export interface Palette {
   bg: string;
-  face: string;
   wire: string;
   plane: string;
   planeEdge: string;
@@ -107,9 +102,10 @@ function depthLevel(d: number): number {
 let vScrX = new Float32Array(0); // screen x per vertex
 let vScrY = new Float32Array(0); // screen y per vertex
 let vVz = new Float32Array(0); // view-space z per vertex (towards the viewer)
-let keptTri = new Uint32Array(0); // triangle number per kept (unculled) face
+let keptTri = new Uint32Array(0); // triangle number, local to its object, per kept face
+let keptObj = new Uint16Array(0); // object index per kept face; objects.length marks the plate
 let keptDepth = new Uint16Array(0); // quantised view depth per kept face: the sort key
-let keptFillLevel = new Uint8Array(0); // fill colour-table level per kept face (solid mode)
+let keptFillLevel = new Uint32Array(0); // packed (object index << 6) | colour-table level
 let keptStrokeLevel = new Uint8Array(0); // stroke colour-table level per kept face
 let keptFill: string[] = []; // per-face colour string, non-solid colour modes only
 let order = new Uint32Array(0); // kept positions, depth-sorted
@@ -124,8 +120,9 @@ function ensureScratch(nVertices: number, nFaces: number): void {
   }
   if (keptTri.length < nFaces + 1) {
     keptTri = new Uint32Array(nFaces + 1);
+    keptObj = new Uint16Array(nFaces + 1);
     keptDepth = new Uint16Array(nFaces + 1);
-    keptFillLevel = new Uint8Array(nFaces + 1);
+    keptFillLevel = new Uint32Array(nFaces + 1);
     keptStrokeLevel = new Uint8Array(nFaces + 1);
     order = new Uint32Array(nFaces + 1);
   }
@@ -133,30 +130,68 @@ function ensureScratch(nVertices: number, nFaces: number): void {
 
 // ---------------------------------------------------------------- scene cache
 
-// The transformed positions and bounds depend only on (mesh, transform): cache
-// them by object identity, so orbiting a tab re-projects without copying.
-let cacheMesh: Mesh | null = null;
-let cacheTransform: Transform | null = null;
-let cachePos: Float32Array = new Float32Array(0);
+// The scene's bounds depend only on the object list: cache them by its identity
+// (a new list means a structural change, so the cache misses once).
+let cacheObjs: SceneObject[] | null = null;
 let cacheBounds: Bounds = { center: [0, 0, 0], radius: 1, size: [0, 0, 0] };
 
-function ensureScene(mesh: Mesh, transform: Transform): void {
-  if (mesh === cacheMesh && transform === cacheTransform) return;
-  cacheMesh = mesh;
-  cacheTransform = transform;
-  cachePos = isIdentityTransform(transform) ? mesh.positions : transformedPositions(mesh.positions, transform);
-  cacheBounds = boundsOf(cachePos);
+/**
+ * Union bounds of every object in the scene: objects keep their model-space
+ * positions and scales as loaded, and the view fits the whole union. Cached by
+ * the object list's identity.
+ */
+function sceneBounds(objects: SceneObject[]): Bounds {
+  if (objects === cacheObjs) return cacheBounds;
+  cacheObjs = objects;
+  let min: V3 = [Infinity, Infinity, Infinity];
+  let max: V3 = [-Infinity, -Infinity, -Infinity];
+  for (const o of objects) {
+    const b = boundsOf(o.mesh.positions);
+    for (let k = 0; k < 3; k++) {
+      if (b.center[k] - b.size[k] / 2 < min[k]) min[k] = b.center[k] - b.size[k] / 2;
+      if (b.center[k] + b.size[k] / 2 > max[k]) max[k] = b.center[k] + b.size[k] / 2;
+    }
+  }
+  const center: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+  // The radius covers every object's farthest corner from the union centre.
+  let radiusSq = 0;
+  for (const o of objects) {
+    const b = boundsOf(o.mesh.positions);
+    for (let k = 0; k < 3; k++) {
+      const lo = b.center[k] - b.size[k] / 2 - center[k];
+      const hi = b.center[k] + b.size[k] / 2 - center[k];
+      radiusSq = Math.max(radiusSq, lo * lo, hi * hi);
+    }
+  }
+  cacheBounds = { center, radius: Math.sqrt(radiusSq) || 1, size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]] };
+  return cacheBounds;
+}
+
+// Solid-mode colour tables, one per object colour, built once per colour string.
+const shadeCache = new Map<string, string[]>();
+
+/** The LEVELS brightness steps of a base colour, dark to bright. */
+function shadeTable(hex: string): string[] {
+  const hit = shadeCache.get(hex);
+  if (hit) return hit;
+  const base = rgbString(hex);
+  const table: string[] = [];
+  for (let l = 0; l < LEVELS; l++) {
+    const bright = BRIGHT_MIN + (BRIGHT_SPAN * l) / (LEVELS - 1);
+    table.push(css([base[0] * bright, base[1] * bright, base[2] * bright]));
+  }
+  shadeCache.set(hex, table);
+  return table;
 }
 
 // ---------------------------------------------------------------- scene
 
-/** Draw the scene into a canvas of size (w, h). */
+/** Draw the scene — every object of the view — into a canvas of size (w, h). */
 export function renderScene(
   cx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  mesh: Mesh,
-  transform: Transform,
+  objects: SceneObject[],
   camera: Camera,
   flags: ViewFlags,
   palette: Palette,
@@ -165,28 +200,29 @@ export function renderScene(
   cx.fillStyle = palette.bg;
   cx.fillRect(0, 0, w, h);
 
-  // An empty tab is the home page and a drop target: draw the invitation
+  // An empty view is the home page and a drop target: draw the invitation
   // instead of projecting a mesh that has none (a zero-radius bounds divides
   // by zero and paints nothing at all).
-  if (mesh.positions.length === 0) {
+  let totalFaces = 0;
+  let totalVerts = 0;
+  for (const o of objects) {
+    totalVerts += o.mesh.positions.length / 3;
+    totalFaces += o.mesh.indices ? o.mesh.indices.length / 3 : o.mesh.positions.length / 9;
+  }
+  if (totalVerts === 0) {
     cx.textAlign = "center";
     cx.fillStyle = palette.text;
     cx.font = "14px sans-serif";
-    cx.fillText("Drop a mesh file here to open it", w / 2, h / 2 - 8);
+    cx.fillText("Drop mesh files here to add them to the view", w / 2, h / 2 - 8);
     cx.font = "11px sans-serif";
     cx.fillText(`Supported: ${MESH_EXTENSIONS.join(", ").toUpperCase()}`, w / 2, h / 2 + 12);
     return;
   }
 
-  ensureScene(mesh, transform);
-  const pos = cachePos;
-  const bounds = cacheBounds;
+  ensureScratch(totalVerts, totalFaces);
+  const bounds = sceneBounds(objects);
   const [cxo, cyo, czo] = bounds.center;
   const invR = 1 / bounds.radius;
-  const n = pos.length / 3;
-  const indices = mesh.indices;
-  const faceCount = indices ? indices.length / 3 : n / 3;
-  ensureScratch(n, faceCount);
 
   const m = rotationMatrix(camera.yaw, camera.pitch);
   const scale = camera.zoom * fitScale(w, h);
@@ -194,90 +230,104 @@ export function renderScene(
   const ox = w / 2 + camera.panX;
   const oy = h / 2 + camera.panY;
 
-  // Pass 1: rotate every vertex into view space (+z towards the viewer),
-  // perspective-divide and map to the screen.
-  for (let v = 0; v < n; v++) {
-    const x = (pos[v * 3] - cxo) * invR;
-    const y = (pos[v * 3 + 1] - cyo) * invR;
-    const z = (pos[v * 3 + 2] - czo) * invR;
-    const rx = m[0] * x + m[1] * y + m[2] * z;
-    const ry = m[3] * x + m[4] * y + m[5] * z;
-    const rz = m[6] * x + m[7] * y + m[8] * z;
-    const denom = PERSP - rz;
-    const pf = PERSP / (denom > 0.4 ? denom : 0.4);
-    vScrX[v] = ox + rx * pf * scale;
-    vScrY[v] = oy - ry * pf * scale;
-    vVz[v] = rz;
-  }
-
-  // The fill/stroke colour tables for this frame's palette.
-  const faceBase = rgbString(palette.face);
-  const wireBase = rgbString(palette.wire);
-  const fillTable: string[] = [];
-  const strokeTable: string[] = [];
   const solid = flags.colour === "solid";
+  const wireBase = rgbString(palette.wire);
+  const strokeTable: string[] = [];
   for (let l = 0; l < LEVELS; l++) {
     const bright = BRIGHT_MIN + (BRIGHT_SPAN * l) / (LEVELS - 1);
-    fillTable.push(css([faceBase[0] * bright, faceBase[1] * bright, faceBase[2] * bright]));
     strokeTable.push(css([wireBase[0] * bright, wireBase[1] * bright, wireBase[2] * bright]));
   }
+  // One brightness table per object colour, resolved once per frame.
+  const fillTables: string[][] = new Array(objects.length);
+  for (let i = 0; i < objects.length; i++) fillTables[i] = shadeTable(objects[i].color);
 
-  // Pass 2: collect the visible faces — cull, light, colour, depth-bucket.
   const cull = flags.cull;
   const wantFill = flags.display !== "wire";
   const wantStroke = flags.display !== "solid";
   let keptCount = 0;
-  for (let f = 0; f < faceCount; f++) {
-    const a = indices ? indices[f * 3] : f * 3;
-    const b = indices ? indices[f * 3 + 1] : f * 3 + 1;
-    const c = indices ? indices[f * 3 + 2] : f * 3 + 2;
-    // Screen-space winding: with the canvas y-axis pointing down, the outward
-    // faces of an outward-CCW-wound mesh (the STL / glTF convention) come out
-    // with a negative signed area, so that is the side we keep.
-    const area = (vScrX[b] - vScrX[a]) * (vScrY[c] - vScrY[a]) - (vScrY[b] - vScrY[a]) * (vScrX[c] - vScrX[a]);
-    if (cull && area >= 0) continue;
+  let vOff = 0; // vertex offset of the current object in the scratch
+  for (let oi = 0; oi < objects.length; oi++) {
+    const mesh = objects[oi].mesh;
+    const pos = mesh.positions;
+    const n = pos.length / 3;
+    if (n === 0) continue;
+    const indices = mesh.indices;
+    const faceCount = indices ? indices.length / 3 : n / 3;
 
-    // The face normal in view space, from the world-space triangle.
-    const ax = pos[a * 3], ay = pos[a * 3 + 1], az = pos[a * 3 + 2];
-    const e1x = pos[b * 3] - ax, e1y = pos[b * 3 + 1] - ay, e1z = pos[b * 3 + 2] - az;
-    const e2x = pos[c * 3] - ax, e2y = pos[c * 3 + 1] - ay, e2z = pos[c * 3 + 2] - az;
-    let nx = e1y * e2z - e1z * e2y;
-    let ny = e1z * e2x - e1x * e2z;
-    let nz = e1x * e2y - e1y * e2x;
-    const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
-    nx /= len; ny /= len; nz /= len;
-    const vnx = m[0] * nx + m[1] * ny + m[2] * nz;
-    const vny = m[3] * nx + m[4] * ny + m[5] * nz;
-    const vnz = m[6] * nx + m[7] * ny + m[8] * nz;
-    const dot = vnx * LIGHT[0] + vny * LIGHT[1] + vnz * LIGHT[2];
-    const bright = flags.lighting === "flat" ? 1
-      : flags.lighting === "twoside" ? BRIGHT_MIN + BRIGHT_SPAN * Math.abs(dot)
-      : BRIGHT_MIN + BRIGHT_SPAN * Math.max(0, dot);
-
-    keptTri[keptCount] = f;
-    keptDepth[keptCount] = depthLevel((vVz[a] + vVz[b] + vVz[c]) / 3);
-    // Floor the wire brightness so lines stay visible on the dark background
-    // even when Lambert lighting darkens back-facing edges.
-    keptStrokeLevel[keptCount] = brightLevel(Math.max(bright, 0.5));
-    if (solid) {
-      // The fast path: brightness alone picks the colour, from the table.
-      keptFillLevel[keptCount] = brightLevel(bright);
-    } else {
-      let colour: V3;
-      if (flags.colour === "normal") {
-        colour = [Math.abs(vnx), Math.abs(vny), Math.abs(vnz)];
-      } else if (mesh.colors) {
-        colour = [
-          (mesh.colors[a * 3] + mesh.colors[b * 3] + mesh.colors[c * 3]) / 3 * bright,
-          (mesh.colors[a * 3 + 1] + mesh.colors[b * 3 + 1] + mesh.colors[c * 3 + 1]) / 3 * bright,
-          (mesh.colors[a * 3 + 2] + mesh.colors[b * 3 + 2] + mesh.colors[c * 3 + 2]) / 3 * bright,
-        ];
-      } else {
-        colour = [faceBase[0] * bright, faceBase[1] * bright, faceBase[2] * bright];
-      }
-      keptFill[keptCount] = css(colour);
+    // Pass 1: rotate every vertex into view space (+z towards the viewer),
+    // perspective-divide and map to the screen.
+    for (let v = 0; v < n; v++) {
+      const x = (pos[v * 3] - cxo) * invR;
+      const y = (pos[v * 3 + 1] - cyo) * invR;
+      const z = (pos[v * 3 + 2] - czo) * invR;
+      const rx = m[0] * x + m[1] * y + m[2] * z;
+      const ry = m[3] * x + m[4] * y + m[5] * z;
+      const rz = m[6] * x + m[7] * y + m[8] * z;
+      const denom = PERSP - rz;
+      const pf = PERSP / (denom > 0.4 ? denom : 0.4);
+      vScrX[vOff + v] = ox + rx * pf * scale;
+      vScrY[vOff + v] = oy - ry * pf * scale;
+      vVz[vOff + v] = rz;
     }
-    keptCount++;
+
+    // Pass 2: collect the visible faces — cull, light, colour, depth-bucket.
+    for (let f = 0; f < faceCount; f++) {
+      const a = vOff + (indices ? indices[f * 3] : f * 3);
+      const b = vOff + (indices ? indices[f * 3 + 1] : f * 3 + 1);
+      const c = vOff + (indices ? indices[f * 3 + 2] : f * 3 + 2);
+      // Screen-space winding: with the canvas y-axis pointing down, the outward
+      // faces of an outward-CCW-wound mesh (the STL / glTF convention) come out
+      // with a negative signed area, so that is the side we keep.
+      const area = (vScrX[b] - vScrX[a]) * (vScrY[c] - vScrY[a]) - (vScrY[b] - vScrY[a]) * (vScrX[c] - vScrX[a]);
+      if (cull && area >= 0) continue;
+
+      // The face normal in view space, from the world-space triangle.
+      const ax = pos[(a - vOff) * 3], ay = pos[(a - vOff) * 3 + 1], az = pos[(a - vOff) * 3 + 2];
+      const bx = pos[(b - vOff) * 3], by = pos[(b - vOff) * 3 + 1], bz = pos[(b - vOff) * 3 + 2];
+      const ccx = pos[(c - vOff) * 3], ccy = pos[(c - vOff) * 3 + 1], ccz = pos[(c - vOff) * 3 + 2];
+      const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+      const e2x = ccx - ax, e2y = ccy - ay, e2z = ccz - az;
+      let nx = e1y * e2z - e1z * e2y;
+      let ny = e1z * e2x - e1x * e2z;
+      let nz = e1x * e2y - e1y * e2x;
+      const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      const vnx = m[0] * nx + m[1] * ny + m[2] * nz;
+      const vny = m[3] * nx + m[4] * ny + m[5] * nz;
+      const vnz = m[6] * nx + m[7] * ny + m[8] * nz;
+      const dot = vnx * LIGHT[0] + vny * LIGHT[1] + vnz * LIGHT[2];
+      const bright = flags.lighting === "flat" ? 1
+        : flags.lighting === "twoside" ? BRIGHT_MIN + BRIGHT_SPAN * Math.abs(dot)
+        : BRIGHT_MIN + BRIGHT_SPAN * Math.max(0, dot);
+
+      keptTri[keptCount] = f; // local to its object; emitTri resolves via keptObj
+      keptObj[keptCount] = oi;
+      keptDepth[keptCount] = depthLevel((vVz[a] + vVz[b] + vVz[c]) / 3);
+      // Floor the wire brightness so lines stay visible on the dark background
+      // even when Lambert lighting darkens back-facing edges.
+      keptStrokeLevel[keptCount] = brightLevel(Math.max(bright, 0.5));
+      if (solid) {
+        // The fast path: object index and brightness alone pick the colour.
+        keptFillLevel[keptCount] = (oi << 6) | brightLevel(bright);
+      } else {
+        let colour: V3;
+        if (flags.colour === "normal") {
+          colour = [Math.abs(vnx), Math.abs(vny), Math.abs(vnz)];
+        } else if (mesh.colors) {
+          colour = [
+            (mesh.colors[(a - vOff) * 3] + mesh.colors[(b - vOff) * 3] + mesh.colors[(c - vOff) * 3]) / 3 * bright,
+            (mesh.colors[(a - vOff) * 3 + 1] + mesh.colors[(b - vOff) * 3 + 1] + mesh.colors[(c - vOff) * 3 + 1]) / 3 * bright,
+            (mesh.colors[(a - vOff) * 3 + 2] + mesh.colors[(b - vOff) * 3 + 2] + mesh.colors[(c - vOff) * 3 + 2]) / 3 * bright,
+          ];
+        } else {
+          const base = rgbString(objects[oi].color);
+          colour = [base[0] * bright, base[1] * bright, base[2] * bright];
+        }
+        keptFill[keptCount] = css(colour);
+      }
+      keptCount++;
+    }
+    vOff += n;
   }
   keptFill.length = keptCount;
 
@@ -299,7 +349,7 @@ export function renderScene(
       planeScr[i * 2 + 1] = oy - ry * pf * scale;
       depth += rz;
     }
-    keptTri[keptCount] = faceCount; // the plate's sentinel triangle number
+    keptObj[keptCount] = objects.length; // the plate's sentinel object index
     keptDepth[keptCount] = depthLevel(depth / 4);
     keptCount++;
   }
@@ -317,9 +367,11 @@ export function renderScene(
   // records every canvas value (1M per drawing headless), and per-face
   // beginPath/closePath/fill calls are what push a 225k-triangle mesh over
   // that budget; batching cuts the per-face calls to the three that carry the
-  // geometry. A run ends where the fill level, the stroke level or the build
-  // plate does.
+  // geometry. A run ends where the colour, the stroke level or the build plate
+  // does.
   const emitTri = (j: number) => {
+    const mesh = objects[keptObj[j]].mesh;
+    const indices = mesh.indices;
     const t = keptTri[j];
     const a = indices ? indices[t * 3] : t * 3;
     const b = indices ? indices[t * 3 + 1] : t * 3 + 1;
@@ -333,7 +385,7 @@ export function renderScene(
   };
   let i = 0;
   while (i < keptCount) {
-    if (keptTri[order[i]] === faceCount) {
+    if (keptObj[order[i]] === objects.length) {
       // The build plate.
       cx.beginPath();
       cx.moveTo(planeScr[0], planeScr[1]);
@@ -355,7 +407,7 @@ export function renderScene(
     let k = i;
     while (k < keptCount) {
       const j = order[k];
-      if (keptTri[j] === faceCount) break;
+      if (keptObj[j] === objects.length) break;
       if (wantFill && (solid ? keptFillLevel[j] : keptFill[j]) !== fk0) break;
       if (wantStroke && keptStrokeLevel[j] !== sk0) break;
       emitTri(j);
@@ -364,7 +416,7 @@ export function renderScene(
     if (wantFill) {
       // Index with the level, not fk0: in non-solid modes fk0 is a colour
       // string (keptFill), which TS rightly refuses as an array index.
-      cx.fillStyle = solid ? fillTable[keptFillLevel[j0]] : keptFill[j0];
+      cx.fillStyle = solid ? fillTables[keptFillLevel[j0] >>> 6][keptFillLevel[j0] & 63] : keptFill[j0];
       cx.fill();
     }
     if (wantStroke) {
@@ -376,7 +428,7 @@ export function renderScene(
 
   // Axis lines through the origin, drawn on top.
   if (flags.axes) {
-    const a = bounds.radius * 1.25 * invR; // in view-space units, like the mesh
+    const a = 1.25; // view-space units: the scene is normalised to unit half-extent
     const drawAxis = (dir: V3, colour: string) => {
       const p0 = axisPoint(-a, dir);
       const p1 = axisPoint(a, dir);
@@ -394,7 +446,7 @@ export function renderScene(
 
   function axisPoint(length: number, dir: V3): [number, number] {
     // A point `length` view-units from the rotation centre along a world axis.
-    // The mesh is centred and normalised to unit half-extent, so the axes live
+    // The scene is centred and normalised to unit half-extent, so the axes live
     // in that same normalised view space: rotate the direction, project, done.
     const x = length * dir[0];
     const y = length * dir[1];

@@ -2,7 +2,7 @@
 
 import { mount, Text, View } from "nsh";
 import { Sidebar, StatusBar, TopBar, Viewport } from "./src/ui";
-import { activeDoc, docs, dragging, initTheme, newEmptyDoc, openDropped } from "./src/state";
+import { activeDoc, docs, dragging, initTheme, newEmptyDoc, addDroppedToActive } from "./src/state";
 import { MESH_EXTENSIONS } from "./src/mesh";
 
 function App() {
@@ -16,7 +16,7 @@ function App() {
       class={dragging() ? "flex-1 bg-foreground/10" : "flex-1 bg-background"}
       testID="dropzone"
       style={{ flexDirection: "column" }}
-      onFileDrop={openDropped}
+      onFileDrop={addDroppedToActive}
       onFileDragEnter={() => dragging.set(true)}
       onFileDragLeave={() => dragging.set(false)}
     >
@@ -42,7 +42,7 @@ function requireDoc() {
 function EmptyState() {
   return (
     <View class="flex-1 items-center justify-center gap-2 p-6">
-      <Text class="text-lg text-foreground">Drop a mesh file here to open it</Text>
+      <Text class="text-lg text-foreground">Drop mesh files here to add them to the view</Text>
       <Text class="text-sm text-muted-foreground">Supported: {MESH_EXTENSIONS.join(", ").toUpperCase()} — or use “Open…” above</Text>
     </View>
   );
