@@ -277,6 +277,37 @@
         font-size: 14.5px;
       }
 
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      @media (max-width: 720px) {
+        .shots {
+          grid-template-columns: 1fr;
+        }
+      }
+      .shots figure {
+        margin: 0;
+      }
+      .shots figure.wide {
+        grid-column: 1 / -1;
+      }
+      .shots img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow);
+      }
+      .shots figcaption {
+        margin-top: 8px;
+        color: var(--muted-foreground);
+        font-size: 13.5px;
+        text-align: center;
+      }
+
       .install {
         text-align: center;
       }
@@ -340,8 +371,9 @@
         <nav class="links">
           <a href="#formats">Formats</a>
           <a href="#features">Features</a>
+          <a href="#screenshots">Screenshots</a>
           <a href="#install">Install</a>
-          <a class="btn" href="https://github.com/anuradhawick/meshviewer"
+          <a class="btn" href="https://github.com/anuradhawick/meshviewer" target="_blank" rel="noopener noreferrer"
             >GitHub</a
           >
         </nav>
@@ -362,12 +394,12 @@
         <p class="lede">
           Native GTK 4 window on Linux, GPU-rendered meshes, tabs per file, drag
           &amp; drop. Built with
-          <a href="https://nsh.dev" style="color: inherit">Native Shell</a> —
+          <a href="https://nsh.dev" target="_blank" rel="noopener noreferrer" style="color: inherit">Native Shell</a> —
           TSX UI, Rust renderer.
         </p>
         <div class="cta">
           <a class="btn primary" href="#install">Get started</a>
-          <a class="btn" href="https://github.com/anuradhawick/meshviewer"
+          <a class="btn" href="https://github.com/anuradhawick/meshviewer" target="_blank" rel="noopener noreferrer"
             >View source</a
           >
         </div>
@@ -393,8 +425,9 @@
             <span class="chip"><b>STEP</b> B-rep solids, tessellated</span>
           </div>
           <p class="note">
-            3MF import preserves mesh assemblies, units and transforms, including
-            nested components. Materials, textures and slicer settings are not displayed.
+            3MF import preserves mesh assemblies, units and transforms,
+            including nested components. Materials, textures and slicer settings
+            are not displayed.
           </p>
         </div>
       </section>
@@ -466,27 +499,81 @@
         </div>
       </section>
 
+      <section id="screenshots">
+        <div class="wrap">
+          <h2>Screenshots</h2>
+          <p class="sub">
+            The app in dark mode — native GTK 4 window, GPU-rendered.
+          </p>
+          <div class="shots">
+            <figure>
+              <img
+                src="./screenshots/handle-bodyfillet.png"
+                alt="Mesh Viewer in dark mode showing a CAD handle mesh with tabs, sidebar and orientation cube"
+                loading="lazy"
+              />
+              <figcaption>Glue On Can Handle.3mf — 9,812 triangles</figcaption>
+            </figure>
+            <figure>
+              <img
+                src="./screenshots/coaster-casing.png"
+                alt="Mesh Viewer in dark mode showing a coaster casing mesh with tabs, sidebar and orientation cube"
+                loading="lazy"
+              />
+              <figcaption>
+                Coaster Casing for Cork Coasters.3mf — 5,036 triangles
+              </figcaption>
+            </figure>
+            <figure class="wide">
+              <img
+                src="./screenshots/nissangt-r.png"
+                alt="Mesh Viewer in dark mode showing the Nissan GT-R STEP assembly with 2,827,608 triangles"
+                loading="lazy"
+              />
+              <figcaption>
+                <a
+                  href="https://www.steptools.com/docs/stpfiles/bigassy/index.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >NissanGT-R.STEP</a
+                >
+                — 2,827,608 triangles from the big-assembly test set. If this
+                opens quickly, your files will too.
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
       <section id="install" class="install">
         <div class="wrap">
           <h2>Install</h2>
           <p class="sub">
             Download a Linux x86_64 package from
-            <a href="https://github.com/anuradhawick/meshviewer/releases">GitHub Releases</a>.
-            Choose the Debian package for desktop integration, or the AppImage to run directly.
+            <a href="https://github.com/anuradhawick/meshviewer/releases" target="_blank" rel="noopener noreferrer"
+              >GitHub Releases</a
+            >. Choose the Debian package for desktop integration, or the
+            AppImage to run directly.
           </p>
           <h3>Debian / Ubuntu</h3>
-          <pre class="code"><span class="prompt">$ </span><span class="cmd">sudo apt install ./meshviewer_*.deb</span></pre>
+          <pre
+            class="code"
+          ><span class="prompt">$ </span><span class="cmd">sudo apt install ./meshviewer_*.deb</span></pre>
           <p class="note">
             Adds Mesh Viewer to your application menu and Open With choices for
             supported mesh files. Your default file associations stay unchanged.
           </p>
           <h3>AppImage</h3>
-          <pre class="code"><span class="prompt">$ </span><span class="cmd">chmod +x MeshViewer-x86_64.AppImage</span>
+          <pre
+            class="code"
+          ><span class="prompt">$ </span><span class="cmd">chmod +x MeshViewer-x86_64.AppImage</span>
 <span class="prompt">$ </span><span class="cmd">./MeshViewer-x86_64.AppImage</span></pre>
           <p class="note">
-            Requires a GPU and GTK 4.14+ (Ubuntu 24.04 or a compatible newer system).
-            The AppImage also uses your system's WebKitGTK 6.0. On Ubuntu, install
-            <code>libgtk-4-1</code> and <code>libwebkitgtk-6.0-4</code> if needed.
+            Requires a GPU and GTK 4.14+ (Ubuntu 24.04 or a compatible newer
+            system). The AppImage also uses your system's WebKitGTK 6.0. On
+            Ubuntu, install
+            <code>libgtk-4-1</code> and <code>libwebkitgtk-6.0-4</code> if
+            needed.
           </p>
         </div>
       </section>
@@ -496,8 +583,8 @@
       <div class="wrap">
         <span>GPL-3.0-only</span>
         <span class="grow"></span>
-        <a href="https://nsh.dev">Native Shell</a>
-        <a href="https://github.com/anuradhawick/meshviewer">GitHub</a>
+        <a href="https://nsh.dev" target="_blank" rel="noopener noreferrer">Native Shell</a>
+        <a href="https://github.com/anuradhawick/meshviewer" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </footer>
   </body>
