@@ -8,7 +8,7 @@ export function UiState() {
 
   function dispose() {
     status.clear();
-    drag.clear();
+    drag.clearAll();
   }
 
   return { status, drag, dispose };
@@ -43,29 +43,55 @@ function StatusState() {
 }
 
 function DragState() {
-  const active = signal(false);
-  const target = signal<DropTarget | null>(null);
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  // One feedback record per window: a file drag paints hints only in the
+  // window the pointer is over, so each window keeps its own record.
+  const records = signal<Record<string, { active: boolean; target: DropTarget | null }>>({});
+  const timers: Record<string, ReturnType<typeof setTimeout>> = {};
 
-  function clear() {
-    clearTimeout(timer);
-    target.set(null);
-    active.set(false);
+  function record(winId: string) {
+    return records()[winId] ?? { active: false, target: null };
   }
 
-  function enter(next: DropTarget) {
-    clearTimeout(timer);
-    active.set(true);
-    target.set(next);
+  function active(winId: string) {
+    return record(winId).active;
   }
 
-  function leave(previous: DropTarget) {
-    if (target() !== previous) return;
-    target.set(null);
+  function target(winId: string) {
+    return record(winId).target;
+  }
+
+  function set(winId: string, next: { active: boolean; target: DropTarget | null }) {
+    records.update((map) => ({ ...map, [winId]: next }));
+  }
+
+  function enter(winId: string, next: DropTarget) {
+    clearTimeout(timers[winId]);
+    set(winId, { active: true, target: next });
+  }
+
+  function leave(winId: string, previous: DropTarget) {
+    if (target(winId) !== previous) return;
+    set(winId, { active: record(winId).active, target: null });
     // Native destinations send leave before enter. End feedback next turn
     // unless the next destination cancels this timer in enter().
-    timer = setTimeout(clear, 0);
+    clearTimeout(timers[winId]);
+    timers[winId] = setTimeout(() => clear(winId), 0);
   }
 
-  return { active, target, enter, leave, clear };
+  function clear(winId: string) {
+    clearTimeout(timers[winId]);
+    delete timers[winId];
+    records.update((map) => {
+      const next = { ...map };
+      delete next[winId];
+      return next;
+    });
+  }
+
+  function clearAll() {
+    Object.keys(timers).forEach(clear);
+    records.set({});
+  }
+
+  return { active, target, enter, leave, clear, clearAll };
 }

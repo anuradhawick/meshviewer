@@ -37,6 +37,7 @@ export function TopBar(props: { winId: string }) {
   return (
     <View class="flex-row items-center gap-2 border-b border-foreground/10 px-2 py-1">
       <DropZone
+        winId={winId}
         target="tabs"
         testID="tabstrip"
         onDrop={(event) =>
@@ -66,7 +67,7 @@ export function TopBar(props: { winId: string }) {
                       popupClass={menu.popup}
                       trigger={
                         <Tab
-                          {...fileDropHandlers(`tab:${doc().id}`, (event) =>
+                          {...fileDropHandlers(winId, `tab:${doc().id}`, (event) =>
                             appState.files.drop(event.uris, {
                               kind: "tab",
                               id: doc().id,
@@ -116,7 +117,7 @@ export function TopBar(props: { winId: string }) {
                               />
                             </View>
                           </View>
-                          <TabDropHint id={doc().id} />
+                          <TabDropHint id={doc().id} winId={winId} />
                         </Tab>
                       }
                     >
@@ -175,7 +176,7 @@ export function TopBar(props: { winId: string }) {
               </Each>
             </Tabs>
           </Scroll>
-          <NewTabDropHint />
+          <NewTabDropHint winId={winId} />
           <View class="flex-1" />
         </View>
       </DropZone>

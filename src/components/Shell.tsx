@@ -24,6 +24,7 @@ export function Shell(props: { winId: string }) {
       <TopBar winId={winId} />
       <View class="flex-1 flex-row">
         <DropZone
+          winId={winId}
           target="viewport"
           testID="dropzone"
           onDrop={(event) =>
