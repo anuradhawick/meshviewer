@@ -26,11 +26,17 @@ nsh package --target linux [--format deb|rpm|appimage|flatpak]
 
 ## Architecture
 
-- **Entry**: `App.tsx` calls `mount()`; desktop windows come from `nsh/desktop`.
+- **Entry**: `App.tsx` calls `mount()`; the root declares the first window (`<Window id="main">`, which carries the
+  `window` block's launch defaults) and hosts the window scenes — once a root declares `<Window>` scenes, the plain
+  root's implicit main window is not opened. Desktop windows come from `nsh/desktop`.
 - **State**: `src/state.ts` exposes the `appState` singleton; components read `appState.tabs`, `.preferences`,
-  `.ui` and `.files`. `src/state/` holds tabs + mesh lifetimes (`tabs.ts`), persisted prefs (`preferences.ts`:
-  theme + last 50 STL paths only), transient UI state (`ui.ts`) and shared file actions (`files.ts`).
-  Documents keep stable UUIDs; tab labels derive from their objects.
+  `.ui` and `.files`. `src/state/` holds tabs + mesh lifetimes (`tabs.ts`), on-demand window creation
+  (`windows.ts`), persisted prefs (`preferences.ts`: theme + last 50 STL paths only), transient UI state (`ui.ts`)
+  and shared file actions (`files.ts`). Documents keep stable UUIDs and belong to a window (their `owner` id):
+  every window renders a `Shell` (`src/components/Shell.tsx`) showing only the documents it owns, closing a window
+  retires the documents it owned, and "Open in New Window" (tab context menu) moves a document by changing its owner.
+  `main` is the declared first window; imperative ones are `win:<uuid>` (unique per window, so `Window.open` never
+  focuses an old one by accident). Tab labels derive from their objects.
 - **Models**: `src/mesh.ts` (mesh + counts), `src/scene.ts` (scene objects: id/name/colour/mesh, distinct random
   colours by default), `src/geometry.ts`, `src/camera.ts`, `src/io.ts`.
 - **Rendering**: `ext/mesh-native/src/gpu.rs` is the wgpu renderer — perspective, depth testing, shading, wireframe,
@@ -46,7 +52,10 @@ nsh package --target linux [--format deb|rpm|appimage|flatpak]
   On Linux, declaring `fileTypes` makes the runtime build the GTK app with `HANDLES_OPEN`, and GApplication then runs
   the app **once**: a second launch hands its files to the running app and exits (the runtime picks the flag from
   `singleInstance`/`fileTypes`/`schemes` in `nsh-platform-linux/src/app.rs`; there is no opt-out, and macOS/Windows
-  also run one instance). `files.open` reuses the lone empty tab instead of adding a new one when that is the only tab.
+  also run one instance). An "Open With" burst fills the app's only window while it
+  holds nothing loaded (at most one empty document); once that window shows a mesh,
+  or with several windows open, each burst opens a window of their own (the rule
+  lives in `state.ts`'s `onOpenFiles`).
 
 ## Desktop integration & packaging
 

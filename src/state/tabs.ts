@@ -1,4 +1,7 @@
 // Documents own their scene and native mesh resources for their whole lifetime.
+// Every document belongs to a window (its owner id): a window shows the
+// documents it owns, closing a window retires them, and "Open in New Window"
+// moves a document to another window by changing its owner.
 import { randomUUID } from "crypto";
 import { computed, signal, type Accessor, type Signal } from "nsh";
 import { MeshNative } from "mesh-native";
@@ -18,6 +21,8 @@ export interface MeshSource {
 }
 export interface TabDoc {
   readonly id: string;
+  /** The id of the window the document belongs to. */
+  readonly owner: Accessor<string>;
   readonly name: Accessor<string>;
   readonly objects: Accessor<SceneObject[]>;
   readonly camera: Signal<Camera>;
@@ -46,8 +51,9 @@ function release(object: SceneObject) {
   MeshNative.dropMesh(String(object.id));
 }
 
-function Document(sources: MeshSource[]) {
+function Document(sources: MeshSource[], owner: string) {
   const id = randomUUID();
+  const ownerSignal = signal(owner);
   const objects = signal(sources.map(sceneObject));
   const camera = signal<Camera>({ ...DEFAULT_CAMERA });
   const flags = signal<ViewFlags>({ ...DEFAULT_FLAGS });
@@ -56,6 +62,10 @@ function Document(sources: MeshSource[]) {
     if (!list.length) return "Empty";
     return list[0].name + (list.length > 1 ? ` +${list.length - 1}` : "");
   });
+
+  function setOwner(next: string) {
+    ownerSignal.set(next);
+  }
 
   function resetView() {
     camera.set({ ...DEFAULT_CAMERA });
@@ -80,40 +90,79 @@ function Document(sources: MeshSource[]) {
     objects().forEach(release);
   }
 
-  return { id, name, objects, camera, flags, resetView, add, setColor, remove, dispose };
+  return { id, owner: ownerSignal, setOwner, name, objects, camera, flags, resetView, add, setColor, remove, dispose };
 }
 
 export function TabsState() {
   const items = signal<ReturnType<typeof Document>[]>([]);
-  const activeId = signal<string | null>(null);
-  const active = computed<TabDoc | null>(() => find(activeId()));
+  // The selected document of each window; a window without one reads null.
+  const activeByWindow = signal<Record<string, string>>({});
+  // Windows that closed while files were still loading. Documents made for
+  // them afterwards are dropped instead of reappearing in no window at all.
+  const closed = new Set<string>();
 
   function find(id: string | null) {
     return items().find((doc) => doc.id === id) ?? null;
   }
 
-  function create(sources: MeshSource[] = []) {
-    const doc = Document(sources);
+  function activeOf(winId: string): Accessor<string | null> {
+    return () => activeByWindow()[winId] ?? null;
+  }
+
+  function setActive(winId: string, docId: string | null) {
+    activeByWindow.update((map) => {
+      const next = { ...map };
+      if (docId === null) delete next[winId];
+      else next[winId] = docId;
+      return next;
+    });
+  }
+
+  function owned(winId: string) {
+    return items().filter((doc) => doc.owner() === winId);
+  }
+
+  function create(sources: MeshSource[] = [], owner: string): string | null {
+    if (closed.has(owner)) return null;
+    const doc = Document(sources, owner);
     items.update((list) => [...list, doc]);
-    activeId.set(doc.id);
+    setActive(owner, doc.id);
     return doc.id;
   }
 
-  function select(id: string) {
-    if (find(id)) activeId.set(id);
+  function select(winId: string, id: string) {
+    if (find(id)) setActive(winId, id);
   }
 
-  function addMeshes(id: string | null, sources: MeshSource[]): boolean {
+  function addMeshes(id: string | null, sources: MeshSource[], owner: string): boolean {
     if (!sources.length) return false;
-    if (id === null) {
-      create(sources);
-      return true;
-    }
+    if (id === null) return create(sources, owner) !== null;
     const doc = find(id);
     if (!doc) return false; // The destination closed while loading.
     doc.add(sources);
-    activeId.set(id);
+    setActive(doc.owner(), id);
     return true;
+  }
+
+  /** Moves a document to another window: its owner changes, its selection
+   * follows, and the old window keeps a selection of its own. */
+  function moveTo(docId: string, winId: string) {
+    const doc = find(docId);
+    if (!doc) return;
+    const from = doc.owner();
+    doc.setOwner(winId);
+    if (activeByWindow()[from] === docId) {
+      setActive(from, owned(from).at(-1)?.id ?? null);
+    }
+    setActive(winId, docId);
+  }
+
+  /** Retires every document of a window that has closed. */
+  function retireWindow(winId: string) {
+    closed.add(winId);
+    owned(winId).forEach((doc) => doc.dispose());
+    items.update((list) => list.filter((doc) => doc.owner() !== winId));
+    setActive(winId, null);
   }
 
   function setObjectColor(id: string, objectId: number, color: string) {
@@ -127,26 +176,33 @@ export function TabsState() {
   function close(id: string) {
     const doc = find(id);
     if (!doc) return;
+    const winId = doc.owner();
     doc.dispose();
     items.update((list) => list.filter((doc) => doc.id !== id));
-    if (activeId() === id) activeId.set(items().at(-1)?.id ?? null);
+    if (activeByWindow()[winId] === id) {
+      setActive(winId, owned(winId).at(-1)?.id ?? null);
+    }
   }
 
-  function closeAll() {
-    items().forEach((doc) => doc.dispose());
-    items.set([]);
-    activeId.set(null);
+  function closeAll(winId: string) {
+    owned(winId).forEach((doc) => doc.dispose());
+    items.update((list) => list.filter((doc) => doc.owner() !== winId));
+    setActive(winId, null);
   }
 
   // Keep the anchor selected when its active neighbour is closed.
   function closeRange(id: string, side: "left" | "right") {
-    const list = items();
-    const anchor = list.findIndex((doc) => doc.id === id);
+    const doc = find(id);
+    if (!doc) return;
+    const winId = doc.owner();
+    const list = owned(winId);
+    const anchor = list.findIndex((d) => d.id === id);
     if (anchor < 0) return;
     const closing = side === "left" ? list.slice(0, anchor) : list.slice(anchor + 1);
-    closing.forEach((doc) => doc.dispose());
-    items.set(side === "left" ? list.slice(anchor) : list.slice(0, anchor + 1));
-    if (closing.some((doc) => doc.id === activeId())) activeId.set(id);
+    closing.forEach((d) => d.dispose());
+    const kept = new Set((side === "left" ? list.slice(anchor) : list.slice(0, anchor + 1)).map((d) => d.id));
+    items.update((all) => all.filter((d) => d.owner() !== winId || kept.has(d.id)));
+    if (closing.some((d) => d.id === activeByWindow()[winId])) setActive(winId, id);
   }
 
   function closeLeft(id: string) {
@@ -157,9 +213,14 @@ export function TabsState() {
     closeRange(id, "right");
   }
 
+  function disposeAll() {
+    items().forEach((doc) => doc.dispose());
+    items.set([]);
+    activeByWindow.set({});
+  }
+
   return {
-    items, activeId, active, create, select, addMeshes,
-    setObjectColor, removeObject, close, closeAll, closeLeft, closeRight,
-    dispose: closeAll,
+    items, activeOf, select, create, moveTo, retireWindow, addMeshes,
+    setObjectColor, removeObject, close, closeAll, closeLeft, closeRight, disposeAll,
   };
 }

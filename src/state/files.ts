@@ -8,8 +8,8 @@ import { type PreferencesState } from "./preferences";
 import { UiState } from "./ui";
 
 export type FileDestination =
-  | { kind: "new-tabs" }
-  | { kind: "tab"; id: string | null };
+  | { kind: "new-tabs"; owner: string }
+  | { kind: "tab"; id: string | null; owner: string };
 
 function errorMessage(error: unknown): string {
   if ((error as { code?: string })?.code === "ENOENT")
@@ -24,7 +24,7 @@ export function FileActions(
 ) {
   async function open(
     paths: readonly string[],
-    destination: FileDestination = { kind: "new-tabs" },
+    destination: FileDestination,
   ) {
     const sources: MeshSource[] = [];
 
@@ -34,14 +34,15 @@ export function FileActions(
         status.startLoading();
         const source = { path, mesh: await loadMeshAt(path) };
         if (destination.kind === "new-tabs") {
-          // An empty lone tab is the same as no tab at all: open the file in it.
-          const docs = tabs.items();
+          // An empty lone tab in the destination window is the same as no
+          // tab at all: open the file in it.
+          const docs = tabs.items().filter((doc) => doc.owner() === destination.owner);
           const empty =
             docs.length === 1 && docs[0].objects().length === 0
               ? docs[0]
               : null;
-          if (empty) tabs.addMeshes(empty.id, [source]);
-          else tabs.create([source]);
+          if (empty) tabs.addMeshes(empty.id, [source], destination.owner);
+          else tabs.create([source], destination.owner);
           status.clear();
           void preferences.remember(path);
         } else {
@@ -54,7 +55,7 @@ export function FileActions(
       }
     }
     status.startLoading();
-    if (destination.kind === "tab" && tabs.addMeshes(destination.id, sources)) {
+    if (destination.kind === "tab" && tabs.addMeshes(destination.id, sources, destination.owner)) {
       const triangles = sources.reduce(
         (sum, source) => sum + triCount(source.mesh),
         0,
@@ -80,7 +81,7 @@ export function FileActions(
     return open(paths, destination);
   }
 
-  async function pick(destination: FileDestination = { kind: "new-tabs" }) {
+  async function pick(destination: FileDestination) {
     try {
       const paths = await MeshNative.pickFiles();
       if (destination.kind === "tab") return await open(paths, destination);
@@ -89,12 +90,13 @@ export function FileActions(
         const path = normalize(input);
         const existing = tabs
           .items()
+          .filter((doc) => doc.owner() === destination.owner)
           .find((doc) => doc.objects().some((object) => object.path === path));
         if (existing) {
-          tabs.select(existing.id);
+          tabs.select(destination.owner, existing.id);
           void preferences.remember(path);
         } else {
-          await open([path]);
+          await open([path], destination);
         }
       }
     } catch (error) {

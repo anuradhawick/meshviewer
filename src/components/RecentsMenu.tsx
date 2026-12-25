@@ -6,7 +6,7 @@ import { recentMenuLook } from "../palette";
 import { appState } from "../state";
 import { IconButton } from "./IconButton";
 
-export function RecentsMenu() {
+export function RecentsMenu(props: { winId: string }) {
   const open = signal(false);
   const look = recentMenuLook();
   return (
@@ -28,7 +28,7 @@ export function RecentsMenu() {
               class={look.row}
               testID={`recent-file-${encodeURIComponent(path())}`}
               accessibilityLabel={path()}
-              onSelect={() => { const selected = path(); open.set(false); void appState.files.open([selected]); }}
+              onSelect={() => { const selected = path(); open.set(false); void appState.files.open([selected], { kind: "new-tabs", owner: props.winId }); }}
             >
               <Text class="text-sm text-popover-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
                 {basename(path())}
