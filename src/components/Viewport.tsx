@@ -54,7 +54,11 @@ export function Viewport(props: { doc: () => DocumentState }) {
 
   // Wheel zoom stays under the pointer: the point at the cursor keeps its
   // screen position while the scale changes — panX' = panX + (m - centre)(1 - r).
-  const zoomAt = (e: { delta: { y: number }; deltaMode: string; position?: { x: number; y: number } }) => {
+  const zoomAt = (e: {
+    delta: { y: number };
+    deltaMode: string;
+    position?: { x: number; y: number };
+  }) => {
     const dy = e.deltaMode === "lines" ? e.delta.y * 16 : e.delta.y;
     const mx = e.position?.x ?? size.width / 2;
     const my = e.position?.y ?? size.height / 2;
@@ -89,13 +93,21 @@ export function Viewport(props: { doc: () => DocumentState }) {
         panning = !!(e.modifiers?.shift || e.modifiers?.alt);
       }}
       onResponderMove={drag}
-      onResponderRelease={() => { last = null; }}
+      onResponderRelease={() => {
+        last = null;
+      }}
       onResponderTerminationRequest={() => false}
       onWheel={zoomAt}
-      onMouseEnter={(e) => { mousePosition = e.position; }}
+      onMouseEnter={(e) => {
+        mousePosition = e.position;
+      }}
       onMouseMove={mouseMove}
-      onMouseUp={(e) => { mousePosition = e.position; }}
-      onMouseLeave={() => { mousePosition = null; }}
+      onMouseUp={(e) => {
+        mousePosition = e.position;
+      }}
+      onMouseLeave={() => {
+        mousePosition = null;
+      }}
     >
       <GpuScene
         meshes={doc().objects.map((o) => ({ id: String(o.id), color: o.color }))}

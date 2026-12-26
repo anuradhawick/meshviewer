@@ -24,11 +24,9 @@ export const DEFAULT_CAMERA: Camera = { yaw: 0.6, pitch: 0.45, zoom: 1, panX: 0,
  * handedness survive it.
  */
 export function rotationMatrix(yaw: number, pitch: number): number[] {
-  const sy = Math.sin(yaw), cy = Math.cos(yaw);
-  const sp = Math.sin(pitch), cp = Math.cos(pitch);
-  return [
-    sy, cy, 0,
-    -cy * sp, sy * sp, cp,
-    cy * cp, -sy * cp, sp,
-  ];
+  const sy = Math.sin(yaw),
+    cy = Math.cos(yaw);
+  const sp = Math.sin(pitch),
+    cp = Math.cos(pitch);
+  return [sy, cy, 0, -cy * sp, sy * sp, cp, cy * cp, -sy * cp, sp];
 }

@@ -15,25 +15,50 @@ export function RecentsMenu(props: Pick<ShellProps, "win" | "preferences">) {
       onOpenChange={(event) => open.set(event.open)}
       align="end"
       popupClass={look.popup}
-      popupStyle={{ width: Math.min(400, windowSize().width - 24), maxHeight: Math.max(0, windowSize().height - 80) }}
-      trigger={<IconButton label="Recent STL files" icon={historyIcon} testID="recents-menu" onPress={() => open.set(!open())} />}
+      popupStyle={{
+        width: Math.min(400, windowSize().width - 24),
+        maxHeight: Math.max(0, windowSize().height - 80),
+      }}
+      trigger={
+        <IconButton
+          label="Recent STL files"
+          icon={historyIcon}
+          testID="recents-menu"
+          onPress={() => open.set(!open())}
+        />
+      }
     >
       <Text class="px-3 py-2 text-xs font-semibold text-muted-foreground">Recent STL files</Text>
-      <If when={props.preferences.recents.length > 0} else={
-        <MenuItem disabled class={look.row}><Text class="text-sm text-muted-foreground">No recent STL files</Text></MenuItem>
-      }>
+      <If
+        when={props.preferences.recents.length > 0}
+        else={
+          <MenuItem disabled class={look.row}>
+            <Text class="text-sm text-muted-foreground">No recent STL files</Text>
+          </MenuItem>
+        }
+      >
         <Each of={props.preferences.recents} key={(path) => path}>
           {(path) => (
             <MenuItem
               class={look.row}
               testID={`recent-file-${encodeURIComponent(path())}`}
               accessibilityLabel={path()}
-              onSelect={() => { const selected = path(); open.set(false); void props.win.files.open([selected]); }}
+              onSelect={() => {
+                const selected = path();
+                open.set(false);
+                void props.win.files.open([selected]);
+              }}
             >
-              <Text class="text-sm text-popover-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
+              <Text
+                class="text-sm text-popover-foreground"
+                style={{ numberOfLines: 1, textOverflow: "ellipsis" }}
+              >
                 {basename(path())}
               </Text>
-              <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
+              <Text
+                class="text-xs text-muted-foreground"
+                style={{ numberOfLines: 1, textOverflow: "ellipsis" }}
+              >
                 {path()}
               </Text>
             </MenuItem>

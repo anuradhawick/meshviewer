@@ -53,8 +53,19 @@ function objectBounds(pos: Float32Array): Bounds {
       const center = f32View(p["center"]);
       const size = f32View(p["size"]);
       const radius = f32View(p["radius"]);
-      if (center && size && radius && center.length === 3 && size.length === 3 && radius.length === 1) {
-        const b: Bounds = { center: [center[0], center[1], center[2]], radius: radius[0], size: [size[0], size[1], size[2]] };
+      if (
+        center &&
+        size &&
+        radius &&
+        center.length === 3 &&
+        size.length === 3 &&
+        radius.length === 1
+      ) {
+        const b: Bounds = {
+          center: [center[0], center[1], center[2]],
+          radius: radius[0],
+          size: [size[0], size[1], size[2]],
+        };
         boundsCache.set(pos, b);
         return b;
       }
@@ -96,11 +107,17 @@ function sceneBounds(objects: readonly SceneObject[]): Bounds {
  * the build plate's extent (the farthest bounding-box corner in x or y
  * from the origin).
  */
-export function sceneFrame(objects: readonly SceneObject[]): { center: V3; radius: number; planeExtent: number } {
+export function sceneFrame(objects: readonly SceneObject[]): {
+  center: V3;
+  radius: number;
+  planeExtent: number;
+} {
   const b = sceneBounds(objects);
   const planeExtent = Math.max(
-    Math.abs(b.center[0] - b.size[0] / 2), Math.abs(b.center[0] + b.size[0] / 2),
-    Math.abs(b.center[1] - b.size[1] / 2), Math.abs(b.center[1] + b.size[1] / 2),
+    Math.abs(b.center[0] - b.size[0] / 2),
+    Math.abs(b.center[0] + b.size[0] / 2),
+    Math.abs(b.center[1] - b.size[1] / 2),
+    Math.abs(b.center[1] + b.size[1] / 2),
   );
   return { center: b.center, radius: b.radius, planeExtent };
 }
@@ -123,7 +140,8 @@ export function renderGizmo(
 
   // Cube corners and edges.
   const corners: [number, number, number][] = [];
-  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) corners.push([x, y, z]);
+  for (const x of [-1, 1])
+    for (const y of [-1, 1]) for (const z of [-1, 1]) corners.push([x, y, z]);
   const screen = corners.map(([x, y, z]) => proj(x, y, z));
   const edge = (a: number, b: number) => {
     cx.beginPath();

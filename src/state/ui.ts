@@ -8,8 +8,12 @@ export class StatusState {
   private timer?: ReturnType<typeof setTimeout>;
   private disposed = false;
 
-  get message() { return this._message(); }
-  get loading() { return this.pending() > 0; }
+  get message() {
+    return this._message();
+  }
+  get loading() {
+    return this.pending() > 0;
+  }
 
   clear() {
     clearTimeout(this.timer);
@@ -26,11 +30,11 @@ export class StatusState {
 
   async track(work: () => Promise<void>) {
     if (this.disposed) return;
-    this.pending.update(n => n + 1);
+    this.pending.update((n) => n + 1);
     try {
       await work();
     } finally {
-      if (!this.disposed) this.pending.update(n => n - 1);
+      if (!this.disposed) this.pending.update((n) => n - 1);
     }
   }
 
@@ -46,8 +50,12 @@ export class DragState {
   private readonly _target = signal<DropTarget | null>(null);
   private timer?: ReturnType<typeof setTimeout>;
 
-  get active() { return this._active(); }
-  get target() { return this._target(); }
+  get active() {
+    return this._active();
+  }
+  get target() {
+    return this._target();
+  }
 
   enter(next: DropTarget) {
     clearTimeout(this.timer);

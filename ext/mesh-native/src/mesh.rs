@@ -54,7 +54,11 @@ pub fn face_normal(pos: &[f32], a: usize, b: usize, c: usize) -> [f32; 3] {
     if len == 0.0 {
         return [0.0, 0.0, 0.0];
     }
-    [(n[0] / len) as f32, (n[1] / len) as f32, (n[2] / len) as f32]
+    [
+        (n[0] / len) as f32,
+        (n[1] / len) as f32,
+        (n[2] / len) as f32,
+    ]
 }
 
 /// Smooth per-vertex normals accumulated from triangle face normals.
@@ -64,7 +68,12 @@ pub fn compute_normals(positions: &[f32], indices: &[u32]) -> Vec<f32> {
         if face.len() < 3 {
             continue;
         }
-        let n = face_normal(positions, face[0] as usize, face[1] as usize, face[2] as usize);
+        let n = face_normal(
+            positions,
+            face[0] as usize,
+            face[1] as usize,
+            face[2] as usize,
+        );
         for &v in face {
             normals[v as usize * 3] += n[0];
             normals[v as usize * 3 + 1] += n[1];

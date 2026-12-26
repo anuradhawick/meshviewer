@@ -27,5 +27,9 @@ export function boundsOf(positions: Float32Array): Bounds {
       radiusSq = Math.max(radiusSq, d * d);
     }
   }
-  return { center, radius: Math.sqrt(radiusSq) || 1, size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]] };
+  return {
+    center,
+    radius: Math.sqrt(radiusSq) || 1,
+    size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
+  };
 }

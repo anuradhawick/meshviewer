@@ -3,13 +3,7 @@
 // the hex editor below it; every group sits flush with the row edges.
 
 import { signal, Text, View } from "nsh";
-import {
-  ColorField,
-  ColorPicker,
-  ColorSlider,
-  Popover,
-  Tooltip,
-} from "nsh/base";
+import { ColorField, ColorPicker, ColorSlider, Popover, Tooltip } from "nsh/base";
 import closeIcon from "../icons/close.svg";
 import { triCount } from "../mesh";
 import { colorPickerLook, tooltipLook } from "../palette";
@@ -68,10 +62,7 @@ export function ObjectRow(props: {
               thumbStyle={{ height: 16, width: 16 }}
               accessibilityLabel={`${obj().name} hue`}
             />
-            <ColorField
-              class={look.field}
-              accessibilityLabel={`${obj().name} hex`}
-            />
+            <ColorField class={look.field} accessibilityLabel={`${obj().name} hex`} />
           </View>
         </Popover>
         <Text

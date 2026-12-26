@@ -3,11 +3,7 @@
 
 import { Scroll, Text, View } from "nsh";
 import { triCount, vertexCount } from "../mesh";
-import {
-  type ColourMode,
-  type DisplayMode,
-  type Lighting,
-} from "../render";
+import { type ColourMode, type DisplayMode, type Lighting } from "../render";
 import { type DocumentState } from "../state";
 import { ObjectRow } from "./ObjectRow";
 import { Section } from "./Section";
@@ -26,13 +22,11 @@ export function Sidebar(props: { doc: () => DocumentState }) {
       <Text class="text-sm font-semibold text-foreground">{doc().name}</Text>
       <Text class="text-xs text-muted-foreground">
         {doc()
-          .objects
-          .reduce((s, o) => s + vertexCount(o.mesh), 0)
+          .objects.reduce((s, o) => s + vertexCount(o.mesh), 0)
           .toLocaleString()}{" "}
         vertices ·{" "}
         {doc()
-          .objects
-          .reduce((s, o) => s + triCount(o.mesh), 0)
+          .objects.reduce((s, o) => s + triCount(o.mesh), 0)
           .toLocaleString()}{" "}
         triangles
       </Text>
@@ -48,9 +42,7 @@ export function Sidebar(props: { doc: () => DocumentState }) {
       <Section title="Colouring" />
       <Segmented<ColourMode>
         options={
-          doc()
-            .objects
-            .some((o) => o.mesh.colors)
+          doc().objects.some((o) => o.mesh.colors)
             ? ["solid", "normal", "vertex"]
             : ["solid", "normal"]
         }
@@ -95,9 +87,7 @@ export function Sidebar(props: { doc: () => DocumentState }) {
             {(obj) => (
               <ObjectRow
                 obj={obj}
-                onColor={(c) =>
-                  doc().setColor(obj().id, c)
-                }
+                onColor={(c) => doc().setColor(obj().id, c)}
                 onRemove={() => doc().remove(obj().id)}
               />
             )}

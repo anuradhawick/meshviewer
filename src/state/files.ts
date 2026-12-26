@@ -12,10 +12,15 @@ function errorMessage(error: unknown): string {
 }
 
 function pathsOf(uris: readonly string[]) {
-  return uris.filter(uri => uri.startsWith("file://")).map(uri => {
-    try { return decodeURIComponent(uri.slice(7)); }
-    catch { return uri.slice(7); }
-  });
+  return uris
+    .filter((uri) => uri.startsWith("file://"))
+    .map((uri) => {
+      try {
+        return decodeURIComponent(uri.slice(7));
+      } catch {
+        return uri.slice(7);
+      }
+    });
 }
 
 export class FileActions {
@@ -27,12 +32,24 @@ export class FileActions {
     this.app = app;
   }
 
-  open(paths: readonly string[]) { return this.run(paths); }
-  add(paths: readonly string[], doc: DocumentState | null) { return this.run(paths, doc); }
-  pick() { return this.choose(); }
-  pickInto(doc: DocumentState | null) { return this.choose(doc); }
-  drop(uris: readonly string[]) { return this.open(pathsOf(uris)); }
-  dropInto(uris: readonly string[], doc: DocumentState | null) { return this.add(pathsOf(uris), doc); }
+  open(paths: readonly string[]) {
+    return this.run(paths);
+  }
+  add(paths: readonly string[], doc: DocumentState | null) {
+    return this.run(paths, doc);
+  }
+  pick() {
+    return this.choose();
+  }
+  pickInto(doc: DocumentState | null) {
+    return this.choose(doc);
+  }
+  drop(uris: readonly string[]) {
+    return this.open(pathsOf(uris));
+  }
+  dropInto(uris: readonly string[], doc: DocumentState | null) {
+    return this.add(pathsOf(uris), doc);
+  }
 
   // A captured document can move while a picker or parser is pending.
   private destination(doc?: DocumentState | null) {
@@ -61,7 +78,7 @@ export class FileActions {
   }
 
   private selectExisting(path: string) {
-    const existing = this.win.tabs.find(doc => doc.objects.some(obj => obj.path === path));
+    const existing = this.win.tabs.find((doc) => doc.objects.some((obj) => obj.path === path));
     if (!existing) return false;
     this.win.select(existing);
     void this.app.preferences.remember(path, this.win.status.show);

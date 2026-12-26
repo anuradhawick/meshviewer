@@ -24,15 +24,13 @@ export function Shell(props: ShellProps) {
           drag={win.drag}
           target="viewport"
           testID="dropzone"
-          onDrop={event => win.files.dropInto(event.uris, win.active)}
+          onDrop={(event) => win.files.dropInto(event.uris, win.active)}
         >
           <If when={win.active} else={<EmptyState />}>
             {(doc) => <Viewport doc={doc} />}
           </If>
         </DropZone>
-        <If when={win.active}>
-          {(doc) => <Sidebar doc={doc} />}
-        </If>
+        <If when={win.active}>{(doc) => <Sidebar doc={doc} />}</If>
       </View>
       <StatusBar status={win.status} />
     </View>

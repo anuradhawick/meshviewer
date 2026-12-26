@@ -96,7 +96,9 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
                 current = Some(elements.len() - 1);
             }
             "property" => {
-                let Some(el) = current.and_then(|i| elements.get_mut(i)) else { continue };
+                let Some(el) = current.and_then(|i| elements.get_mut(i)) else {
+                    continue;
+                };
                 // The first token is either the literal "list" or a type name:
                 // hold it, so the non-list branch doesn't consume the type by
                 // comparing it against "list" (which would drop the property).
@@ -128,10 +130,16 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
 
     let little_endian = format != "binary_big_endian";
     let mut positions = vec![0.0f32; n * 3];
-    let mut normals: Option<Vec<f32>> =
-        vertex.properties.iter().any(|p| p.name.starts_with('n')).then(|| vec![0.0f32; n * 3]);
-    let mut colors: Option<Vec<f32>> =
-        vertex.properties.iter().any(|p| p.name.starts_with("red")).then(|| vec![0.0f32; n * 3]);
+    let mut normals: Option<Vec<f32>> = vertex
+        .properties
+        .iter()
+        .any(|p| p.name.starts_with('n'))
+        .then(|| vec![0.0f32; n * 3]);
+    let mut colors: Option<Vec<f32>> = vertex
+        .properties
+        .iter()
+        .any(|p| p.name.starts_with("red"))
+        .then(|| vec![0.0f32; n * 3]);
     let mut indices: Vec<u32> = Vec::new();
 
     if format == "ascii" {
@@ -141,9 +149,14 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
             if el.name == "vertex" {
                 for v in 0..n {
                     let Some(line) = lines.next() else { break };
-                    let vals: Vec<f32> = line.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+                    let vals: Vec<f32> = line
+                        .split_whitespace()
+                        .filter_map(|w| w.parse().ok())
+                        .collect();
                     for p in &el.properties {
-                        let Some(value) = vals.get(prop_index(el, p)) else { continue };
+                        let Some(value) = vals.get(prop_index(el, p)) else {
+                            continue;
+                        };
                         // UChar properties (colours) are 0..255; floats are not.
                         let scale = if p.kind == PlyType::UChar { 255.0 } else { 1.0 };
                         let value = (*value as f64 / scale) as f32;
@@ -153,7 +166,10 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
             } else if el.name == "face" && el.list.is_some() {
                 for _ in 0..el.count {
                     let Some(line) = lines.next() else { break };
-                    let vals: Vec<u32> = line.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+                    let vals: Vec<u32> = line
+                        .split_whitespace()
+                        .filter_map(|w| w.parse().ok())
+                        .collect();
                     if vals.is_empty() {
                         continue;
                     }
@@ -216,7 +232,10 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
 
 /// The column of a vertex property's value on its line (ascii PLY).
 fn prop_index(el: &Element, p: &Property) -> usize {
-    el.properties.iter().position(|q| q.name == p.name).unwrap_or(0)
+    el.properties
+        .iter()
+        .position(|q| q.name == p.name)
+        .unwrap_or(0)
 }
 
 fn write_slot(
@@ -246,7 +265,10 @@ fn write_slot(
 /// Locate the byte offset just past the "end_header" line.
 fn find_end_header(bytes: &[u8]) -> Option<usize> {
     const MARKER: &[u8] = b"end_header\n";
-    bytes.windows(MARKER.len()).position(|w| w == MARKER).map(|i| i + MARKER.len())
+    bytes
+        .windows(MARKER.len())
+        .position(|w| w == MARKER)
+        .map(|i| i + MARKER.len())
 }
 
 fn read_scalar(bytes: &[u8], offset: usize, kind: PlyType, little_endian: bool) -> f64 {
@@ -257,8 +279,14 @@ fn read_scalar(bytes: &[u8], offset: usize, kind: PlyType, little_endian: bool) 
         PlyType::UShort => read_uint(bytes, offset, 2, little_endian) as f64,
         PlyType::Int => read_int(bytes, offset, 4, little_endian) as f64,
         PlyType::Uint => read_uint(bytes, offset, 4, little_endian) as f64,
-        PlyType::Float => f32::from_le_bytes(order(bytes[offset..offset + 4].try_into().unwrap(), little_endian)) as f64,
-        PlyType::Double => f64::from_le_bytes(order(bytes[offset..offset + 8].try_into().unwrap(), little_endian)),
+        PlyType::Float => f32::from_le_bytes(order(
+            bytes[offset..offset + 4].try_into().unwrap(),
+            little_endian,
+        )) as f64,
+        PlyType::Double => f64::from_le_bytes(order(
+            bytes[offset..offset + 8].try_into().unwrap(),
+            little_endian,
+        )),
     }
 }
 
@@ -266,7 +294,12 @@ fn order<const N: usize>(raw: [u8; N], little_endian: bool) -> [u8; N] {
     if little_endian {
         raw
     } else {
-        raw.iter().copied().rev().collect::<Vec<u8>>().try_into().unwrap()
+        raw.iter()
+            .copied()
+            .rev()
+            .collect::<Vec<u8>>()
+            .try_into()
+            .unwrap()
     }
 }
 

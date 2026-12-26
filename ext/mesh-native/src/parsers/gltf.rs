@@ -7,12 +7,12 @@ use crate::mesh::{MeshData, compute_normals};
 /// componentType -> (byte size, de-normalisation divisor; 0 = none).
 fn component(component_type: u64) -> Option<(usize, u64)> {
     Some(match component_type {
-        5120 => (1, 127),    // BYTE
-        5121 => (1, 255),    // UNSIGNED_BYTE
-        5122 => (2, 32767),  // SHORT
-        5123 => (2, 65535),  // UNSIGNED_SHORT
-        5125 => (4, 0),      // UNSIGNED_INT (indices only)
-        5126 => (4, 0),      // FLOAT
+        5120 => (1, 127),   // BYTE
+        5121 => (1, 255),   // UNSIGNED_BYTE
+        5122 => (2, 32767), // SHORT
+        5123 => (2, 65535), // UNSIGNED_SHORT
+        5125 => (4, 0),     // UNSIGNED_INT (indices only)
+        5126 => (4, 0),     // FLOAT
         _ => return None,
     })
 }
@@ -28,13 +28,29 @@ struct Doc {
 impl Doc {
     /// One accessor of `componentType`, expanded to `width` components per element.
     fn read(&self, index: usize, width: usize) -> Result<Vec<f32>, String> {
-        let acc = self.accessors.get(index).ok_or("glTF accessor references a missing accessor")?;
-        let component_type = acc.get("componentType").and_then(|v| v.as_u64()).ok_or("glTF accessor has no componentType")?;
-        let (size, max) = component(component_type).ok_or_else(|| format!("Unknown glTF component type {component_type}"))?;
-        let count = acc.get("count").and_then(|v| v.as_u64()).ok_or("glTF accessor has no count")? as usize;
-        let normalized = acc.get("normalized").and_then(|v| v.as_bool()).unwrap_or(false);
+        let acc = self
+            .accessors
+            .get(index)
+            .ok_or("glTF accessor references a missing accessor")?;
+        let component_type = acc
+            .get("componentType")
+            .and_then(|v| v.as_u64())
+            .ok_or("glTF accessor has no componentType")?;
+        let (size, max) = component(component_type)
+            .ok_or_else(|| format!("Unknown glTF component type {component_type}"))?;
+        let count = acc
+            .get("count")
+            .and_then(|v| v.as_u64())
+            .ok_or("glTF accessor has no count")? as usize;
+        let normalized = acc
+            .get("normalized")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
         let view_index = acc.get("bufferView").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-        let (view_off, stride, _len) = *self.views.get(view_index).ok_or("glTF accessor references a missing buffer view")?;
+        let (view_off, stride, _len) = *self
+            .views
+            .get(view_index)
+            .ok_or("glTF accessor references a missing buffer view")?;
         let acc_off = acc.get("byteOffset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
         let base = view_off + acc_off;
         let row = stride.max(size * width);
@@ -79,7 +95,11 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
     let doc = Doc {
         bin: binary_chunk(&json, bytes)?,
         views: buffer_views(&json),
-        accessors: json.get("accessors").and_then(|a| a.as_array()).cloned().unwrap_or_default(),
+        accessors: json
+            .get("accessors")
+            .and_then(|a| a.as_array())
+            .cloned()
+            .unwrap_or_default(),
     };
 
     let mut positions: Vec<f32> = Vec::new();
@@ -87,11 +107,20 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
     let mut normals: Option<Vec<f32>> = None;
     let mut colors: Option<Vec<f32>> = None;
 
-    let meshes = json.get("meshes").and_then(|m| m.as_array()).ok_or("glTF has no meshes")?;
+    let meshes = json
+        .get("meshes")
+        .and_then(|m| m.as_array())
+        .ok_or("glTF has no meshes")?;
     for mesh in meshes {
-        let prims = mesh.get("primitives").and_then(|p| p.as_array()).cloned().unwrap_or_default();
+        let prims = mesh
+            .get("primitives")
+            .and_then(|p| p.as_array())
+            .cloned()
+            .unwrap_or_default();
         for prim in &prims {
-            let Some(attributes) = prim.get("attributes") else { continue };
+            let Some(attributes) = prim.get("attributes") else {
+                continue;
+            };
             let Some(pos_index) = attributes.get("POSITION").and_then(|v| v.as_u64()) else {
                 continue;
             };
@@ -183,7 +212,8 @@ fn glb_json(bytes: &[u8]) -> Result<serde_json::Value, String> {
         if kind == 0x4e4f534a {
             // "JSON"
             let end = (body + len).min(bytes.len());
-            return serde_json::from_slice(&bytes[body..end]).map_err(|e| format!("glTF JSON chunk: {e}"));
+            return serde_json::from_slice(&bytes[body..end])
+                .map_err(|e| format!("glTF JSON chunk: {e}"));
         }
         o = body + len + ((4 - (len % 4)) % 4); // chunks are 4-byte aligned
     }
@@ -208,7 +238,12 @@ fn binary_chunk(json: &serde_json::Value, bytes: &[u8]) -> Result<Vec<u8>, Strin
         return Ok(Vec::new());
     }
     // Plain-text .gltf: only embedded (data URI) buffers are supported.
-    let uri = json.get("buffers").and_then(|b| b.as_array()).and_then(|a| a.first()).and_then(|b| b.get("uri")).and_then(|u| u.as_str());
+    let uri = json
+        .get("buffers")
+        .and_then(|b| b.as_array())
+        .and_then(|a| a.first())
+        .and_then(|b| b.get("uri"))
+        .and_then(|u| u.as_str());
     match uri {
         Some(uri) if uri.starts_with("data:") => {
             let comma = uri.find(',').ok_or("glTF data URI has no comma")?;
@@ -249,9 +284,12 @@ fn buffer_views(json: &serde_json::Value) -> Vec<(usize, usize, usize)> {
             views
                 .iter()
                 .map(|bv| {
-                    let offset = bv.get("byteOffset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-                    let length = bv.get("byteLength").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-                    let stride = bv.get("byteStride").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                    let offset =
+                        bv.get("byteOffset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                    let length =
+                        bv.get("byteLength").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                    let stride =
+                        bv.get("byteStride").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
                     (offset, stride, length)
                 })
                 .collect()

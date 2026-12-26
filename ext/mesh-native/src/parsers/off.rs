@@ -23,11 +23,19 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
 
     // The counts line ("vertices faces edges") may share the first line with
     // the magic word, or sit alone on the second.
-    let mut counts: Vec<f64> = magic_words.iter().skip(1).filter_map(|w| w.parse().ok()).collect();
+    let mut counts: Vec<f64> = magic_words
+        .iter()
+        .skip(1)
+        .filter_map(|w| w.parse().ok())
+        .collect();
     let mut li = if counts.len() < 2 || !counts[1].is_finite() {
         counts = lines
             .get(1)
-            .map(|l| l.split_whitespace().filter_map(|w| w.parse().ok()).collect())
+            .map(|l| {
+                l.split_whitespace()
+                    .filter_map(|w| w.parse().ok())
+                    .collect()
+            })
             .unwrap_or_default();
         2
     } else {
@@ -41,7 +49,12 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
     let mut indices: Vec<u32> = Vec::new();
 
     for _ in 0..n_vertices {
-        let words: Vec<&str> = lines.get(li).copied().unwrap_or("").split_whitespace().collect();
+        let words: Vec<&str> = lines
+            .get(li)
+            .copied()
+            .unwrap_or("")
+            .split_whitespace()
+            .collect();
         li += 1;
         let x = words.first().and_then(|w| w.parse().ok()).unwrap_or(0.0);
         let y = words.get(1).and_then(|w| w.parse().ok()).unwrap_or(0.0);
@@ -50,18 +63,35 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
     }
     // Face colours split corners into fresh vertices; the corner indices name
     // the vertex block read above, so keep a snapshot to copy from.
-    let base_positions = per_face_colors.then(|| positions.clone()).unwrap_or_default();
+    let base_positions = per_face_colors
+        .then(|| positions.clone())
+        .unwrap_or_default();
 
     for _ in 0..n_faces {
         let Some(line) = lines.get(li) else { break };
         let words: Vec<&str> = line.split_whitespace().collect();
         li += 1;
-        let corner_count = words.first().and_then(|w| w.parse::<usize>().ok()).unwrap_or(0);
+        let corner_count = words
+            .first()
+            .and_then(|w| w.parse::<usize>().ok())
+            .unwrap_or(0);
         if per_face_colors {
             // Face line: count r g b i0 i1 ... — expand the fan into coloured vertices.
-            let r = words.get(1).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.0) / 255.0;
-            let g = words.get(2).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.0) / 255.0;
-            let b = words.get(3).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.0) / 255.0;
+            let r = words
+                .get(1)
+                .and_then(|w| w.parse::<f32>().ok())
+                .unwrap_or(0.0)
+                / 255.0;
+            let g = words
+                .get(2)
+                .and_then(|w| w.parse::<f32>().ok())
+                .unwrap_or(0.0)
+                / 255.0;
+            let b = words
+                .get(3)
+                .and_then(|w| w.parse::<f32>().ok())
+                .unwrap_or(0.0)
+                / 255.0;
             let corners: Vec<u32> = words
                 .iter()
                 .skip(4)
@@ -80,10 +110,19 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
                     positions.extend_from_slice(&pos);
                     colors.as_mut().unwrap().extend_from_slice(&[r, g, b]);
                 }
-                indices.extend_from_slice(&[base + 3 * t as u32, base + 3 * t as u32 + 1, base + 3 * t as u32 + 2]);
+                indices.extend_from_slice(&[
+                    base + 3 * t as u32,
+                    base + 3 * t as u32 + 1,
+                    base + 3 * t as u32 + 2,
+                ]);
             }
         } else {
-            let corners: Vec<u32> = words.iter().skip(1).take(corner_count).filter_map(|w| w.parse().ok()).collect();
+            let corners: Vec<u32> = words
+                .iter()
+                .skip(1)
+                .take(corner_count)
+                .filter_map(|w| w.parse().ok())
+                .collect();
             indices.extend(fan(&corners));
         }
     }

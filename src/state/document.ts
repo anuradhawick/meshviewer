@@ -5,11 +5,7 @@ import { DEFAULT_CAMERA, type Camera } from "../camera";
 import { bytesOf } from "../io";
 import { type Mesh } from "../mesh";
 import { DEFAULT_FLAGS, type ViewFlags } from "../render";
-import {
-  newSceneObjectId,
-  randomObjectColor,
-  type SceneObject,
-} from "../scene";
+import { newSceneObjectId, randomObjectColor, type SceneObject } from "../scene";
 
 export interface MeshSource {
   mesh: Mesh;
@@ -44,10 +40,18 @@ export class DocumentState {
     this.add(sources);
   }
 
-  get disposed() { return this._disposed; }
-  get objects(): readonly SceneObject[] { return this._objects(); }
-  get camera(): Readonly<Camera> { return this._camera(); }
-  get flags(): Readonly<ViewFlags> { return this._flags(); }
+  get disposed() {
+    return this._disposed;
+  }
+  get objects(): readonly SceneObject[] {
+    return this._objects();
+  }
+  get camera(): Readonly<Camera> {
+    return this._camera();
+  }
+  get flags(): Readonly<ViewFlags> {
+    return this._flags();
+  }
 
   get name() {
     const list = this.objects;
@@ -64,7 +68,7 @@ export class DocumentState {
   }
 
   setFlag<K extends keyof ViewFlags>(key: K, value: ViewFlags[K]) {
-    if (!this.disposed) this._flags.update(flags => ({ ...flags, [key]: value }));
+    if (!this.disposed) this._flags.update((flags) => ({ ...flags, [key]: value }));
   }
 
   add(sources: MeshSource[]) {
@@ -76,19 +80,19 @@ export class DocumentState {
       added.forEach(release);
       throw error;
     }
-    this._objects.update(list => [...list, ...added]);
+    this._objects.update((list) => [...list, ...added]);
   }
 
   setColor(id: number, color: string) {
     if (this.disposed) return;
-    this._objects.update(list => list.map(obj => obj.id === id ? { ...obj, color } : obj));
+    this._objects.update((list) => list.map((obj) => (obj.id === id ? { ...obj, color } : obj)));
   }
 
   remove(id: number) {
-    const object = this.objects.find(obj => obj.id === id);
+    const object = this.objects.find((obj) => obj.id === id);
     if (!object) return;
     release(object);
-    this._objects.update(list => list.filter(obj => obj.id !== id));
+    this._objects.update((list) => list.filter((obj) => obj.id !== id));
   }
 
   dispose() {

@@ -7,8 +7,8 @@ mod gltf;
 mod obj;
 mod off;
 mod ply;
-mod stl;
 mod step;
+mod stl;
 mod threemf;
 
 pub fn parse(name: &str, bytes: &[u8]) -> Result<MeshData, String> {

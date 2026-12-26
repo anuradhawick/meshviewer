@@ -5,7 +5,12 @@ import { Image, type ImageAsset, Text, View } from "nsh";
 import { Tooltip } from "nsh/base";
 import { iconBtnLook, palette, tooltipLook } from "../palette";
 
-export function IconButton(props: { label: string; icon: ImageAsset; onPress: () => void; testID?: string }) {
+export function IconButton(props: {
+  label: string;
+  icon: ImageAsset;
+  onPress: () => void;
+  testID?: string;
+}) {
   const tip = tooltipLook();
   return (
     <View

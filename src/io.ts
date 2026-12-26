@@ -10,7 +10,8 @@ export type Payload = Record<string, Uint8Array | null>;
 /** Little-endian bytes as a Float32Array: a zero-copy view when the buffer is aligned. */
 export function f32View(bytes: Uint8Array | null | undefined): Float32Array | undefined {
   if (!bytes || bytes.byteLength === 0) return undefined;
-  if (bytes.byteOffset % 4 === 0) return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+  if (bytes.byteOffset % 4 === 0)
+    return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
   const copy = bytes.slice(); // a fresh, aligned buffer
   return new Float32Array(copy.buffer, 0, copy.byteLength / 4);
 }
@@ -18,7 +19,8 @@ export function f32View(bytes: Uint8Array | null | undefined): Float32Array | un
 /** Little-endian bytes as a Uint32Array: a zero-copy view when the buffer is aligned. */
 export function u32View(bytes: Uint8Array | null | undefined): Uint32Array | undefined {
   if (!bytes || bytes.byteLength === 0) return undefined;
-  if (bytes.byteOffset % 4 === 0) return new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+  if (bytes.byteOffset % 4 === 0)
+    return new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
   const copy = bytes.slice();
   return new Uint32Array(copy.buffer, 0, copy.byteLength / 4);
 }

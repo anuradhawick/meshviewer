@@ -22,18 +22,30 @@ pub type Payload = BTreeMap<String, Option<Vec<u8>>>;
 
 fn payload_of(mesh: &MeshData) -> Payload {
     let mut map: Payload = BTreeMap::new();
-    map.insert("positions".into(), Some(mesh::f32_le_bytes(&mesh.positions)));
+    map.insert(
+        "positions".into(),
+        Some(mesh::f32_le_bytes(&mesh.positions)),
+    );
     map.insert(
         "normals".into(),
-        mesh.normals.as_ref().filter(|n| !n.is_empty()).map(|n| mesh::f32_le_bytes(n)),
+        mesh.normals
+            .as_ref()
+            .filter(|n| !n.is_empty())
+            .map(|n| mesh::f32_le_bytes(n)),
     );
     map.insert(
         "colors".into(),
-        mesh.colors.as_ref().filter(|c| !c.is_empty()).map(|c| mesh::f32_le_bytes(c)),
+        mesh.colors
+            .as_ref()
+            .filter(|c| !c.is_empty())
+            .map(|c| mesh::f32_le_bytes(c)),
     );
     map.insert(
         "indices".into(),
-        mesh.indices.as_ref().filter(|i| !i.is_empty()).map(|i| mesh::u32_le_bytes(i)),
+        mesh.indices
+            .as_ref()
+            .filter(|i| !i.is_empty())
+            .map(|i| mesh::u32_le_bytes(i)),
     );
     map
 }
@@ -55,12 +67,18 @@ pub struct MeshNative;
 impl MeshNative {
     /// Pick mesh paths with the platform dialog, keeping paths for recents.
     pub async fn pick_files() -> Result<Vec<String>, String> {
-        use nsh_core::file_dialog::{FileFilter, OpenDialog};
-        let dialog = OpenDialog::files()
-            .multiple(true)
-            .filter(FileFilter::new("Meshes", ["stl", "obj", "ply", "glb", "gltf", "off", "3mf", "step", "stp"]));
-        let paths = nsh_core::element::pick_paths(dialog).await?.unwrap_or_default();
-        Ok(paths.into_iter().map(|path| path.to_string_lossy().into_owned()).collect())
+        use nsh_core::file_dialog::{FileDialog, FileFilter};
+        let dialog = FileDialog::new().filter(FileFilter::new(
+            "Meshes",
+            [
+                "stl", "obj", "ply", "glb", "gltf", "off", "3mf", "step", "stp",
+            ],
+        ));
+        let paths = dialog.open_files().await?;
+        Ok(paths
+            .into_iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect())
     }
 
     /// Read a file from disk and parse it. The path is checked by the caller's
@@ -97,7 +115,11 @@ impl MeshNative {
                 }
             }
         }
-        let center = [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0, (min[2] + max[2]) / 2.0];
+        let center = [
+            (min[0] + max[0]) / 2.0,
+            (min[1] + max[1]) / 2.0,
+            (min[2] + max[2]) / 2.0,
+        ];
         let mut radius_sq = 0f32;
         for chunk in pos.chunks_exact(3) {
             let mut d = 0f32;
@@ -112,8 +134,22 @@ impl MeshNative {
         let radius = radius_sq.sqrt();
         let mut map: Payload = BTreeMap::new();
         map.insert("center".into(), Some(mesh::f32_le_bytes(&center)));
-        map.insert("radius".into(), Some(mesh::f32_le_bytes(&[if radius > 0.0 { radius } else { 1.0 }])));
-        map.insert("size".into(), Some(mesh::f32_le_bytes(&[max[0] - min[0], max[1] - min[1], max[2] - min[2]])));
+        map.insert(
+            "radius".into(),
+            Some(mesh::f32_le_bytes(&[if radius > 0.0 {
+                radius
+            } else {
+                1.0
+            }])),
+        );
+        map.insert(
+            "size".into(),
+            Some(mesh::f32_le_bytes(&[
+                max[0] - min[0],
+                max[1] - min[1],
+                max[2] - min[2],
+            ])),
+        );
         map
     }
 

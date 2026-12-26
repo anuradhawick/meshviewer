@@ -13,7 +13,9 @@ use crate::mesh::MeshData;
 pub fn is_step(bytes: &[u8]) -> bool {
     let body = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let head = &body[..body.len().min(64)];
-    String::from_utf8_lossy(head).trim_start().starts_with("ISO-10303-21")
+    String::from_utf8_lossy(head)
+        .trim_start()
+        .starts_with("ISO-10303-21")
 }
 
 pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
@@ -25,7 +27,7 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
     let diagonal = ((bounds.max[0] - bounds.min[0]).powi(2)
         + (bounds.max[1] - bounds.min[1]).powi(2)
         + (bounds.max[2] - bounds.min[2]).powi(2))
-        .sqrt();
+    .sqrt();
     let deflection = (diagonal * 1e-3).max(1e-6);
     let meshes = part.mesh(deflection, 0.3);
 

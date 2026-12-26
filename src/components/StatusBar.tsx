@@ -1,13 +1,6 @@
 // The status line under the viewport.
 
-import {
-  Animated,
-  createAnimatedValue,
-  effect,
-  reduceMotion,
-  Text,
-  View,
-} from "nsh";
+import { Animated, createAnimatedValue, effect, reduceMotion, Text, View } from "nsh";
 import type { StatusState } from "../state/ui";
 import { Progress } from "nsh/base";
 
@@ -35,8 +28,7 @@ export function StatusBar(props: { status: StatusState }) {
       style={{ minHeight: 22 }}
     >
       <Text class="flex-1 text-xs text-foreground">
-        {props.status.message ||
-          (props.status.loading ? "Loading meshes…" : "")}
+        {props.status.message || (props.status.loading ? "Loading meshes…" : "")}
       </Text>
       <If when={props.status.loading}>
         <Progress

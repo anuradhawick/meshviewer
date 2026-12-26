@@ -24,12 +24,18 @@ fn store() -> &'static Mutex<BTreeMap<String, Arc<StoredMesh>>> {
 
 /// Little-endian bytes as f32 triples; empty or short buffers give none.
 fn f32s(bytes: &[u8]) -> Vec<f32> {
-    bytes.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect()
+    bytes
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect()
 }
 
 /// Little-endian bytes as u32.
 fn u32s(bytes: &[u8]) -> Vec<u32> {
-    bytes.chunks_exact(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect()
+    bytes
+        .chunks_exact(4)
+        .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect()
 }
 
 /// Store (or replace) the mesh under `id`; an empty buffer means the format
@@ -37,7 +43,11 @@ fn u32s(bytes: &[u8]) -> Vec<u32> {
 pub fn put(id: &str, positions: &[u8], colors: &[u8], indices: &[u8]) {
     store().lock().unwrap_or_else(|e| e.into_inner()).insert(
         id.into(),
-        Arc::new(StoredMesh { positions: f32s(positions), colors: f32s(colors), indices: u32s(indices) }),
+        Arc::new(StoredMesh {
+            positions: f32s(positions),
+            colors: f32s(colors),
+            indices: u32s(indices),
+        }),
     );
 }
 
@@ -48,5 +58,9 @@ pub fn remove(id: &str) {
 
 /// The stored mesh under `id`, if the app still holds it.
 pub fn get(id: &str) -> Option<Arc<StoredMesh>> {
-    store().lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned()
+    store()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(id)
+        .cloned()
 }

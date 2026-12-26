@@ -7,7 +7,7 @@ export type { WindowState } from "./state/window";
 
 export class AppState {
   private readonly live = new Map<string, WindowState>();
-  readonly preferences = new Preferences(message => {
+  readonly preferences = new Preferences((message) => {
     const win = this.live.get("main") ?? this.live.values().next().value;
     win?.status.show(message);
   });

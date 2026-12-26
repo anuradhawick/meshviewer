@@ -17,7 +17,7 @@ function App() {
   }
 
   function shell(win: WindowState) {
-    return <Shell win={win} preferences={app.preferences} move={doc => move(win, doc)} />;
+    return <Shell win={win} preferences={app.preferences} move={(doc) => move(win, doc)} />;
   }
 
   function openWindow() {
@@ -25,7 +25,8 @@ function App() {
     try {
       // Imperative windows need the defaults declared for main in nsh.json.
       const ref = Window.open(() => shell(win), {
-        id: win.id, kind: "normal",
+        id: win.id,
+        kind: "normal",
         defaultSize: { width: 1100, height: 720 },
         minSize: { width: 560, height: 420 },
       });
@@ -45,7 +46,12 @@ function App() {
   });
 
   return (
-    <Window id="main" onOpenChange={event => { if (!event.open) app.close(main); }}>
+    <Window
+      id="main"
+      onOpenChange={(event) => {
+        if (!event.open) app.close(main);
+      }}
+    >
       {shell(main)}
     </Window>
   );

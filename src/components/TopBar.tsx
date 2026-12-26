@@ -13,12 +13,7 @@ import layersIcon from "../icons/layers.svg";
 import lightIcon from "../icons/light_mode.svg";
 import { menuItemLook, tabLook, tooltipLook } from "../palette";
 import type { ShellProps } from "./Shell";
-import {
-  DropZone,
-  NewTabDropHint,
-  fileDropHandlers,
-  TabDropHint,
-} from "./DropZone";
+import { DropZone, NewTabDropHint, fileDropHandlers, TabDropHint } from "./DropZone";
 import { RecentsMenu } from "./RecentsMenu";
 import { IconButton } from "./IconButton";
 
@@ -33,14 +28,9 @@ export function TopBar(props: ShellProps) {
         drag={win.drag}
         target="tabs"
         testID="tabstrip"
-        onDrop={(event) =>
-          win.files.drop(event.uris)
-        }
+        onDrop={(event) => win.files.drop(event.uris)}
       >
-        <View
-          class="flex-1 flex-row items-center gap-x-1"
-          style={{ minWidth: 0, minHeight: 28 }}
-        >
+        <View class="flex-1 flex-row items-center gap-x-1" style={{ minWidth: 0, minHeight: 28 }}>
           {/* The strip scrolls once the tabs overflow it; each tab keeps its
               own width. The New Tab drop hint sits outside the scroller, so
               it stays visible while the tabs scroll under it. */}
@@ -115,18 +105,14 @@ export function TopBar(props: ShellProps) {
                         testID={`tab-context-new-window-${doc().id}`}
                         onSelect={() => props.move(doc())}
                       >
-                        <Text class="text-sm text-popover-foreground">
-                          Open in New Window
-                        </Text>
+                        <Text class="text-sm text-popover-foreground">Open in New Window</Text>
                       </MenuItem>
                       <MenuItem
                         class={menu.row}
                         testID={`tab-context-close-${doc().id}`}
                         onSelect={() => win.close(doc())}
                       >
-                        <Text class="text-sm text-popover-foreground">
-                          Close tab
-                        </Text>
+                        <Text class="text-sm text-popover-foreground">Close tab</Text>
                       </MenuItem>
                       <If when={index() > 0}>
                         <MenuItem
@@ -155,9 +141,7 @@ export function TopBar(props: ShellProps) {
                         testID={`tab-context-all-${doc().id}`}
                         onSelect={() => win.closeAll()}
                       >
-                        <Text class="text-sm text-popover-foreground">
-                          Close all tabs
-                        </Text>
+                        <Text class="text-sm text-popover-foreground">Close all tabs</Text>
                       </MenuItem>
                     </ContextMenu>
                   );
@@ -169,11 +153,7 @@ export function TopBar(props: ShellProps) {
           <View class="flex-1" />
         </View>
       </DropZone>
-      <IconButton
-        label="New empty tab"
-        icon={addIcon}
-        onPress={() => win.create()}
-      />
+      <IconButton label="New empty tab" icon={addIcon} onPress={() => win.create()} />
       <IconButton
         label="Open a mesh file"
         icon={folderIcon}
@@ -195,11 +175,7 @@ export function TopBar(props: ShellProps) {
         />
       </If>
       <IconButton
-        label={
-          preferences.theme === "dark"
-            ? "Switch to light mode"
-            : "Switch to dark mode"
-        }
+        label={preferences.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
         icon={preferences.theme === "dark" ? lightIcon : darkIcon}
         onPress={() => void preferences.toggleTheme(win.status.show)}
         testID="theme-toggle"

@@ -25,7 +25,11 @@ function TabDropOutline(props: { active: boolean; testID: string }) {
       testID={props.testID}
       class={tabDropLook(props.active).frame}
       style={{
-        position: "absolute", top: 0, right: 0, bottom: 0, left: 0,
+        position: "absolute",
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
         pointerEvents: "none",
         boxShadow: tabDropLook(props.active).glow,
       }}
@@ -79,7 +83,6 @@ export function DropZone(props: {
     </View>
   );
 }
-
 
 /** A temporary destination beside the real tabs; it never creates a document. */
 export function NewTabDropHint(props: { drag: DragState }) {

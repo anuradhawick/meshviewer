@@ -4,7 +4,11 @@ import { Text, View } from "nsh";
 import { Switch } from "nsh/base";
 import { rowLook, switchLook } from "../palette";
 
-export function ToggleRow(props: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function ToggleRow(props: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
   const look = switchLook();
   return (
     <View class={rowLook()}>

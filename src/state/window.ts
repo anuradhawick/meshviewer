@@ -18,9 +18,15 @@ export class WindowState {
     this.files = new FileActions(this, app);
   }
 
-  get tabs(): readonly DocumentState[] { return this._tabs(); }
-  get active() { return this._active(); }
-  get disposed() { return this._disposed; }
+  get tabs(): readonly DocumentState[] {
+    return this._tabs();
+  }
+  get active() {
+    return this._active();
+  }
+  get disposed() {
+    return this._disposed;
+  }
 
   select(doc: DocumentState) {
     if (this.tabs.includes(doc)) this._active.set(doc);
@@ -28,7 +34,7 @@ export class WindowState {
 
   attach(doc: DocumentState) {
     if (this.disposed || doc.disposed || this.tabs.includes(doc)) return;
-    this._tabs.update(list => [...list, doc]);
+    this._tabs.update((list) => [...list, doc]);
     this._active.set(doc);
   }
 
@@ -41,7 +47,7 @@ export class WindowState {
 
   detach(doc: DocumentState) {
     if (!this.tabs.includes(doc)) return;
-    const kept = this.tabs.filter(item => item !== doc);
+    const kept = this.tabs.filter((item) => item !== doc);
     if (this.active === doc) this._active.set(kept.at(-1) ?? null);
     this._tabs.set(kept);
   }
@@ -52,8 +58,12 @@ export class WindowState {
     doc.dispose();
   }
 
-  closeLeft(doc: DocumentState) { this.closeRange(doc, "left"); }
-  closeRight(doc: DocumentState) { this.closeRange(doc, "right"); }
+  closeLeft(doc: DocumentState) {
+    this.closeRange(doc, "left");
+  }
+  closeRight(doc: DocumentState) {
+    this.closeRange(doc, "right");
+  }
 
   private closeRange(doc: DocumentState, side: "left" | "right") {
     const i = this.tabs.indexOf(doc);
@@ -61,14 +71,14 @@ export class WindowState {
     const closing = side === "left" ? this.tabs.slice(0, i) : this.tabs.slice(i + 1);
     if (this.active && closing.includes(this.active)) this.select(doc);
     this._tabs.set(side === "left" ? this.tabs.slice(i) : this.tabs.slice(0, i + 1));
-    closing.forEach(item => item.dispose());
+    closing.forEach((item) => item.dispose());
   }
 
   closeAll() {
     const closing = this.tabs;
     this._active.set(null);
     this._tabs.set([]);
-    closing.forEach(doc => doc.dispose());
+    closing.forEach((doc) => doc.dispose());
   }
 
   dispose() {
