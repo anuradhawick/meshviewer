@@ -3,10 +3,10 @@
 import { Canvas, type CanvasRenderingContext2D, computed, View, type MouseEvent } from "nsh";
 import { palette } from "../palette";
 import { renderGizmo, sceneFrame } from "../render";
-import { type TabDoc } from "../state";
+import { type DocumentState } from "../state";
 import { GpuScene } from "./GpuScene";
 
-export function Viewport(props: { doc: () => TabDoc }) {
+export function Viewport(props: { doc: () => DocumentState }) {
   // Drag state: the last pointer position, and whether this drag pans (Shift or
   // Alt held at press — the mode is latched for the whole drag, so pressing an
   // extra key mid-drag doesn't flip it).
@@ -17,7 +17,7 @@ export function Viewport(props: { doc: () => TabDoc }) {
   let mousePosition: { x: number; y: number } | null = null;
 
   const pan = (dx: number, dy: number) => {
-    props.doc().camera.update((c) => ({ ...c, panX: c.panX + dx, panY: c.panY + dy }));
+    props.doc().updateCamera((c) => ({ ...c, panX: c.panX + dx, panY: c.panY + dy }));
   };
 
   const mouseMove = (e: MouseEvent) => {
@@ -45,7 +45,7 @@ export function Viewport(props: { doc: () => TabDoc }) {
     }
     // Orbit: yaw spins the turntable, pitch lifts the camera's elevation above
     // the horizon (Z is up, so the XY plane is the build plate).
-    props.doc().camera.update((c) => ({
+    props.doc().updateCamera((c) => ({
       ...c,
       yaw: c.yaw + dx * 0.01,
       pitch: Math.max(-1.55, Math.min(1.55, c.pitch + dy * 0.01)),
@@ -58,7 +58,7 @@ export function Viewport(props: { doc: () => TabDoc }) {
     const dy = e.deltaMode === "lines" ? e.delta.y * 16 : e.delta.y;
     const mx = e.position?.x ?? size.width / 2;
     const my = e.position?.y ?? size.height / 2;
-    props.doc().camera.update((c) => {
+    props.doc().updateCamera((c) => {
       const zoom = Math.max(0.05, Math.min(100, c.zoom * Math.exp(-dy * 0.0015)));
       const ratio = zoom / c.zoom;
       if (ratio === 1) return c;
@@ -72,12 +72,12 @@ export function Viewport(props: { doc: () => TabDoc }) {
   };
 
   const drawGizmo = (cx: CanvasRenderingContext2D, s: { width: number; height: number }) => {
-    renderGizmo(cx, s.width, s.height, props.doc().camera(), palette());
+    renderGizmo(cx, s.width, s.height, props.doc().camera, palette());
   };
 
   // Read the current document reactively; compute its frame once per object-list change.
   const doc = props.doc;
-  const frame = computed(() => sceneFrame(doc().objects()));
+  const frame = computed(() => sceneFrame(doc().objects));
 
   return (
     <View
@@ -98,21 +98,21 @@ export function Viewport(props: { doc: () => TabDoc }) {
       onMouseLeave={() => { mousePosition = null; }}
     >
       <GpuScene
-        meshes={doc().objects().map((o) => ({ id: String(o.id), color: o.color }))}
-        yaw={doc().camera().yaw}
-        pitch={doc().camera().pitch}
-        zoom={doc().camera().zoom}
-        panX={doc().camera().panX}
-        panY={doc().camera().panY}
+        meshes={doc().objects.map((o) => ({ id: String(o.id), color: o.color }))}
+        yaw={doc().camera.yaw}
+        pitch={doc().camera.pitch}
+        zoom={doc().camera.zoom}
+        panX={doc().camera.panX}
+        panY={doc().camera.panY}
         center={frame().center}
         radius={frame().radius}
         planeExtent={frame().planeExtent}
-        lighting={doc().flags().lighting === "flat" ? 0 : doc().flags().lighting === "twoside" ? 2 : 1}
-        colour={doc().flags().colour === "solid" ? 0 : doc().flags().colour === "normal" ? 1 : 2}
-        display={doc().flags().display === "solid" ? 0 : doc().flags().display === "wire" ? 1 : 2}
-        cull={doc().flags().cull}
-        axes={doc().flags().axes}
-        plane={doc().flags().plane}
+        lighting={doc().flags.lighting === "flat" ? 0 : doc().flags.lighting === "twoside" ? 2 : 1}
+        colour={doc().flags.colour === "solid" ? 0 : doc().flags.colour === "normal" ? 1 : 2}
+        display={doc().flags.display === "solid" ? 0 : doc().flags.display === "wire" ? 1 : 2}
+        cull={doc().flags.cull}
+        axes={doc().flags.axes}
+        plane={doc().flags.plane}
         palette={{
           bg: palette().bg,
           wire: palette().wire,

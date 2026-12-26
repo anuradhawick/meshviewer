@@ -3,10 +3,10 @@ import { Menu, MenuItem } from "nsh/base";
 import { basename } from "path";
 import historyIcon from "../icons/history.svg";
 import { recentMenuLook } from "../palette";
-import { appState } from "../state";
+import type { ShellProps } from "./Shell";
 import { IconButton } from "./IconButton";
 
-export function RecentsMenu(props: { winId: string }) {
+export function RecentsMenu(props: Pick<ShellProps, "win" | "preferences">) {
   const open = signal(false);
   const look = recentMenuLook();
   return (
@@ -19,16 +19,16 @@ export function RecentsMenu(props: { winId: string }) {
       trigger={<IconButton label="Recent STL files" icon={historyIcon} testID="recents-menu" onPress={() => open.set(!open())} />}
     >
       <Text class="px-3 py-2 text-xs font-semibold text-muted-foreground">Recent STL files</Text>
-      <If when={appState.preferences.recents().length > 0} else={
+      <If when={props.preferences.recents.length > 0} else={
         <MenuItem disabled class={look.row}><Text class="text-sm text-muted-foreground">No recent STL files</Text></MenuItem>
       }>
-        <Each of={appState.preferences.recents()} key={(path) => path}>
+        <Each of={props.preferences.recents} key={(path) => path}>
           {(path) => (
             <MenuItem
               class={look.row}
               testID={`recent-file-${encodeURIComponent(path())}`}
               accessibilityLabel={path()}
-              onSelect={() => { const selected = path(); open.set(false); void appState.files.open([selected], { kind: "new-tabs", owner: props.winId }); }}
+              onSelect={() => { const selected = path(); open.set(false); void props.win.files.open([selected]); }}
             >
               <Text class="text-sm text-popover-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
                 {basename(path())}

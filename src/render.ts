@@ -71,7 +71,7 @@ function objectBounds(pos: Float32Array): Bounds {
  * Union bounds of every object in the scene: objects keep their model-space
  * positions and scales as loaded, and the view fits the whole union.
  */
-function sceneBounds(objects: SceneObject[]): Bounds {
+function sceneBounds(objects: readonly SceneObject[]): Bounds {
   const bs: Bounds[] = [];
   for (const o of objects) {
     if (o.mesh.positions.length > 0) bs.push(objectBounds(o.mesh.positions));
@@ -96,7 +96,7 @@ function sceneBounds(objects: SceneObject[]): Bounds {
  * the build plate's extent (the farthest bounding-box corner in x or y
  * from the origin).
  */
-export function sceneFrame(objects: SceneObject[]): { center: V3; radius: number; planeExtent: number } {
+export function sceneFrame(objects: readonly SceneObject[]): { center: V3; radius: number; planeExtent: number } {
   const b = sceneBounds(objects);
   const planeExtent = Math.max(
     Math.abs(b.center[0] - b.size[0] / 2), Math.abs(b.center[0] + b.size[0] / 2),

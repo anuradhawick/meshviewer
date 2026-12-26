@@ -1,29 +1,52 @@
-// Mesh Viewer — a simple multi-tab viewer for common mesh formats
-// (OBJ, STL, 3MF, PLY, GLB, OFF, STEP), in any number of windows.
-//
-// The root declares the first window ("main", carrying nsh.json's `window`
-// defaults) and hosts the window scenes; every window renders a Shell scoped
-// to the documents it owns. New windows come from src/state/windows.ts.
-
+import { randomUUID } from "crypto";
 import { cleanup, mount } from "nsh";
-import { Window } from "nsh/desktop";
+import { Application, Window } from "nsh/desktop";
 import { Shell } from "./src/components/Shell";
-import { appState } from "./src/state";
-import { MAIN_WINDOW_ID } from "./src/state/windows";
+import { AppState, type DocumentState, type WindowState } from "./src/state";
 
 function App() {
-  void appState.init();
-  cleanup(appState.dispose);
+  const app = new AppState();
+  const main = app.register("main");
+  main.create();
+
+  function move(source: WindowState, doc: DocumentState) {
+    if (!source.tabs.includes(doc)) return;
+    const destination = openWindow();
+    source.detach(doc);
+    destination.attach(doc);
+  }
+
+  function shell(win: WindowState) {
+    return <Shell win={win} preferences={app.preferences} move={doc => move(win, doc)} />;
+  }
+
+  function openWindow() {
+    const win = app.register(`win:${randomUUID()}`);
+    try {
+      // Imperative windows need the defaults declared for main in nsh.json.
+      const ref = Window.open(() => shell(win), {
+        id: win.id, kind: "normal",
+        defaultSize: { width: 1100, height: 720 },
+        minSize: { width: 560, height: 420 },
+      });
+      ref.on("close", () => app.close(win));
+      return win;
+    } catch (error) {
+      app.close(win);
+      throw error;
+    }
+  }
+
+  const unsubscribe = Application.on("openFiles", ({ paths }) => app.openFiles(paths, openWindow));
+  void app.preferences.init();
+  cleanup(() => {
+    unsubscribe();
+    app.dispose();
+  });
 
   return (
-    <Window
-      id={MAIN_WINDOW_ID}
-      onOpenChange={(event) => {
-        // The window closed: retire the documents it owned.
-        if (!event.open) appState.tabs.retireWindow(MAIN_WINDOW_ID);
-      }}
-    >
-      <Shell winId={MAIN_WINDOW_ID} />
+    <Window id="main" onOpenChange={event => { if (!event.open) app.close(main); }}>
+      {shell(main)}
     </Window>
   );
 }

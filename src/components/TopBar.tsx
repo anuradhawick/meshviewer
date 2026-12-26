@@ -12,8 +12,7 @@ import folderIcon from "../icons/folder_open.svg";
 import layersIcon from "../icons/layers.svg";
 import lightIcon from "../icons/light_mode.svg";
 import { menuItemLook, tabLook, tooltipLook } from "../palette";
-import { appState } from "../state";
-import { openInNewWindow } from "../state/windows";
+import type { ShellProps } from "./Shell";
 import {
   DropZone,
   NewTabDropHint,
@@ -23,25 +22,19 @@ import {
 import { RecentsMenu } from "./RecentsMenu";
 import { IconButton } from "./IconButton";
 
-export function TopBar(props: { winId: string }) {
-  const winId = props.winId;
-  // This window's tabs: the documents it owns, and its selection.
-  const docs = computed(() =>
-    appState.tabs.items().filter((doc) => doc.owner() === winId),
-  );
-  const totalTabs = computed(() => docs().length);
-  const activeId = appState.tabs.activeOf(winId);
-  const active = computed(() => docs().find((doc) => doc.id === activeId()) ?? null);
+export function TopBar(props: ShellProps) {
+  const { win, preferences } = props;
+  const totalTabs = computed(() => win.tabs.length);
   const tip = tooltipLook();
 
   return (
     <View class="flex-row items-center gap-2 border-b border-foreground/10 px-2 py-1">
       <DropZone
-        winId={winId}
+        drag={win.drag}
         target="tabs"
         testID="tabstrip"
         onDrop={(event) =>
-          appState.files.drop(event.uris, { kind: "new-tabs", owner: winId })
+          win.files.drop(event.uris)
         }
       >
         <View
@@ -58,7 +51,7 @@ export function TopBar(props: { winId: string }) {
               accessibilityLabel="Open meshes"
               orientation="horizontal"
             >
-              <Each of={docs()} key={(item) => item.id}>
+              <Each of={win.tabs} key={(item) => item.id}>
                 {(item, index) => {
                   const doc = item;
                   const menu = menuItemLook();
@@ -67,18 +60,14 @@ export function TopBar(props: { winId: string }) {
                       popupClass={menu.popup}
                       trigger={
                         <Tab
-                          {...fileDropHandlers(winId, `tab:${doc().id}`, (event) =>
-                            appState.files.drop(event.uris, {
-                              kind: "tab",
-                              id: doc().id,
-                              owner: winId,
-                            }),
+                          {...fileDropHandlers(win.drag, `tab:${doc().id}`, (event) =>
+                            win.files.dropInto(event.uris, doc()),
                           )}
                           testID={`tab-${doc().id}`}
-                          selected={doc().id === activeId()}
-                          onPress={() => appState.tabs.select(winId, doc().id)}
-                          accessibilityLabel={doc().name()}
-                          class={tabLook(doc().id === activeId())}
+                          selected={doc() === win.active}
+                          onPress={() => win.select(doc())}
+                          accessibilityLabel={doc().name}
+                          class={tabLook(doc() === win.active)}
                           style={{
                             position: "relative",
                             flexShrink: 0,
@@ -94,7 +83,7 @@ export function TopBar(props: { winId: string }) {
                             }}
                             tooltip={
                               <Tooltip class={tip.bubble}>
-                                <Text class={tip.label}>{doc().name()}</Text>
+                                <Text class={tip.label}>{doc().name}</Text>
                               </Tooltip>
                             }
                           >
@@ -107,24 +96,24 @@ export function TopBar(props: { winId: string }) {
                                 minWidth: 30,
                               }}
                             >
-                              {doc().name()}
+                              {doc().name}
                             </Text>
                             <View>
                               <IconButton
                                 label="Close"
                                 icon={closeIcon}
-                                onPress={() => appState.tabs.close(doc().id)}
+                                onPress={() => win.close(doc())}
                               />
                             </View>
                           </View>
-                          <TabDropHint id={doc().id} winId={winId} />
+                          <TabDropHint id={doc().id} drag={win.drag} />
                         </Tab>
                       }
                     >
                       <MenuItem
                         class={menu.row}
                         testID={`tab-context-new-window-${doc().id}`}
-                        onSelect={() => openInNewWindow(doc().id)}
+                        onSelect={() => props.move(doc())}
                       >
                         <Text class="text-sm text-popover-foreground">
                           Open in New Window
@@ -133,7 +122,7 @@ export function TopBar(props: { winId: string }) {
                       <MenuItem
                         class={menu.row}
                         testID={`tab-context-close-${doc().id}`}
-                        onSelect={() => appState.tabs.close(doc().id)}
+                        onSelect={() => win.close(doc())}
                       >
                         <Text class="text-sm text-popover-foreground">
                           Close tab
@@ -143,7 +132,7 @@ export function TopBar(props: { winId: string }) {
                         <MenuItem
                           class={menu.row}
                           testID={`tab-context-close-left-${doc().id}`}
-                          onSelect={() => appState.tabs.closeLeft(doc().id)}
+                          onSelect={() => win.closeLeft(doc())}
                         >
                           <Text class="text-sm text-popover-foreground">
                             Close tabs to the left
@@ -154,7 +143,7 @@ export function TopBar(props: { winId: string }) {
                         <MenuItem
                           class={menu.row}
                           testID={`tab-context-close-right-${doc().id}`}
-                          onSelect={() => appState.tabs.closeRight(doc().id)}
+                          onSelect={() => win.closeRight(doc())}
                         >
                           <Text class="text-sm text-popover-foreground">
                             Close tabs to the right
@@ -164,7 +153,7 @@ export function TopBar(props: { winId: string }) {
                       <MenuItem
                         class={menu.row}
                         testID={`tab-context-all-${doc().id}`}
-                        onSelect={() => appState.tabs.closeAll(winId)}
+                        onSelect={() => win.closeAll()}
                       >
                         <Text class="text-sm text-popover-foreground">
                           Close all tabs
@@ -176,49 +165,43 @@ export function TopBar(props: { winId: string }) {
               </Each>
             </Tabs>
           </Scroll>
-          <NewTabDropHint winId={winId} />
+          <NewTabDropHint drag={win.drag} />
           <View class="flex-1" />
         </View>
       </DropZone>
       <IconButton
         label="New empty tab"
         icon={addIcon}
-        onPress={() => appState.tabs.create([], winId)}
+        onPress={() => win.create()}
       />
       <IconButton
         label="Open a mesh file"
         icon={folderIcon}
-        onPress={() => void appState.files.pick({ kind: "new-tabs", owner: winId })}
+        onPress={() => void win.files.pick()}
       />
-      <RecentsMenu winId={winId} />
+      <RecentsMenu win={win} preferences={preferences} />
       <IconButton
         label="Add meshes to the current view"
         icon={layersIcon}
-        onPress={() =>
-          void appState.files.pick({
-            kind: "tab",
-            id: activeId(),
-            owner: winId,
-          })
-        }
+        onPress={() => void win.files.pickInto(win.active)}
         testID="add-to-view"
       />
-      <If when={active()}>
+      <If when={win.active}>
         <IconButton
           label="Reset view"
           icon={resetIcon}
-          onPress={() => active()?.resetView()}
+          onPress={() => win.active?.resetView()}
           testID="reset-view"
         />
       </If>
       <IconButton
         label={
-          appState.preferences.theme() === "dark"
+          preferences.theme === "dark"
             ? "Switch to light mode"
             : "Switch to dark mode"
         }
-        icon={appState.preferences.theme() === "dark" ? lightIcon : darkIcon}
-        onPress={appState.preferences.toggleTheme}
+        icon={preferences.theme === "dark" ? lightIcon : darkIcon}
+        onPress={() => void preferences.toggleTheme(win.status.show)}
         testID="theme-toggle"
       />
     </View>

@@ -1,56 +1,39 @@
-// One app instance owns the state; components import this entry point only.
-import { Application, windows } from "nsh/desktop";
-import { FileActions } from "./state/files";
-import { PreferencesState } from "./state/preferences";
-import { TabsState } from "./state/tabs";
-import { UiState } from "./state/ui";
-import { MAIN_WINDOW_ID, openViewerWindow } from "./state/windows";
+import { Preferences } from "./state/preferences";
+import { WindowState } from "./state/window";
+import type { DocumentState } from "./state/document";
 
-export type { TabDoc } from "./state/tabs";
-export type { DropTarget } from "./state/ui";
-export type { FileDestination } from "./state/files";
+export type { DocumentState } from "./state/document";
+export type { WindowState } from "./state/window";
 
-export function State() {
-  const ui = UiState();
-  const preferences = PreferencesState(ui.status.show);
-  const tabs = TabsState();
-  const files = FileActions(tabs, preferences, ui.status);
-  let started = false;
-  function onOpenFiles({ paths }: { paths: string[] }) {
-    // An "Open With" fills the app's only window while it holds nothing
-    // loaded (at most one empty document); once that window shows a mesh,
-    // or when several windows are open, the files get a window of their own.
-    const open = windows();
-    const sole = open.length === 1 ? open[0].id : null;
-    const docs =
-      sole === null
-        ? []
-        : appState.tabs.items().filter((doc) => doc.owner() === sole);
-    const fill =
-      sole !== null &&
-      docs.length <= 1 &&
-      docs.every((doc) => doc.objects().length === 0);
-    const owner = fill ? sole : openViewerWindow();
-    void files.open(paths, { kind: "new-tabs", owner });
+export class AppState {
+  private readonly live = new Map<string, WindowState>();
+  readonly preferences = new Preferences(message => {
+    const win = this.live.get("main") ?? this.live.values().next().value;
+    win?.status.show(message);
+  });
+
+  locate(doc: DocumentState) {
+    for (const win of this.live.values()) if (win.tabs.includes(doc)) return win;
   }
 
-  function init() {
-    if (!started) {
-      started = true;
-      tabs.create([], MAIN_WINDOW_ID);
-      // Desktop launch arguments and Open With requests arrive as file paths.
-      Application.on("openFiles", onOpenFiles);
-    }
-    return preferences.init();
+  register(id: string) {
+    const win = new WindowState(id, this);
+    this.live.set(id, win);
+    return win;
   }
 
-  function dispose() {
-    tabs.disposeAll();
-    ui.dispose();
-    started = false;
+  close(win: WindowState) {
+    this.live.delete(win.id);
+    win.dispose();
   }
 
-  return { tabs, preferences, ui, files, init, dispose };
+  openFiles(paths: string[], openWindow: () => WindowState) {
+    const sole = this.live.size === 1 ? this.live.values().next().value : undefined;
+    const fill = sole && sole.tabs.length <= 1 && !sole.tabs[0]?.objects.length;
+    return (fill ? sole : openWindow()).files.open(paths);
+  }
+
+  dispose() {
+    for (const win of this.live.values()) this.close(win);
+  }
 }
-
-export const appState = State();

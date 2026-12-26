@@ -8,13 +8,13 @@ import {
   Text,
   View,
 } from "nsh";
-import { appState } from "../state";
+import type { StatusState } from "../state/ui";
 import { Progress } from "nsh/base";
 
-export function StatusBar() {
+export function StatusBar(props: { status: StatusState }) {
   const sweep = createAnimatedValue(220 / 3);
   effect(() => {
-    if (!appState.ui.status.loading() || reduceMotion()) {
+    if (!props.status.loading || reduceMotion()) {
       sweep.set(220 / 3);
       return;
     }
@@ -35,10 +35,10 @@ export function StatusBar() {
       style={{ minHeight: 22 }}
     >
       <Text class="flex-1 text-xs text-foreground">
-        {appState.ui.status.message() ||
-          (appState.ui.status.loading() ? "Loading meshes…" : "")}
+        {props.status.message ||
+          (props.status.loading ? "Loading meshes…" : "")}
       </Text>
-      <If when={appState.ui.status.loading()}>
+      <If when={props.status.loading}>
         <Progress
           testID="loading-progress"
           indeterminate

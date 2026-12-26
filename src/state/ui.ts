@@ -1,97 +1,70 @@
-import { computed, signal } from "nsh";
+import { signal } from "nsh";
 
 export type DropTarget = "viewport" | "tabs" | `tab:${string}`;
 
-export function UiState() {
-  const status = StatusState();
-  const drag = DragState();
+export class StatusState {
+  private readonly _message = signal("");
+  private readonly pending = signal(0);
+  private timer?: ReturnType<typeof setTimeout>;
+  private disposed = false;
 
-  function dispose() {
-    status.clear();
-    drag.clearAll();
+  get message() { return this._message(); }
+  get loading() { return this.pending() > 0; }
+
+  clear() {
+    clearTimeout(this.timer);
+    this._message.set("");
   }
 
-  return { status, drag, dispose };
+  // Also passed to preferences as an error callback.
+  readonly show = (text: string) => {
+    if (this.disposed) return;
+    this.clear();
+    this._message.set(text);
+    if (text) this.timer = setTimeout(() => this.clear(), 6000);
+  };
+
+  async track(work: () => Promise<void>) {
+    if (this.disposed) return;
+    this.pending.update(n => n + 1);
+    try {
+      await work();
+    } finally {
+      if (!this.disposed) this.pending.update(n => n - 1);
+    }
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.clear();
+    this.pending.set(0);
+  }
 }
 
-function StatusState() {
-  const message = signal("");
-  const pendingCount = signal(0);
-  const loading = computed(() => pendingCount() !== 0);
-  let timer: ReturnType<typeof setTimeout> | undefined;
+export class DragState {
+  private readonly _active = signal(false);
+  private readonly _target = signal<DropTarget | null>(null);
+  private timer?: ReturnType<typeof setTimeout>;
 
-  function clear() {
-    clearTimeout(timer);
-    message.set("");
+  get active() { return this._active(); }
+  get target() { return this._target(); }
+
+  enter(next: DropTarget) {
+    clearTimeout(this.timer);
+    this._active.set(true);
+    this._target.set(next);
   }
 
-  function show(text: string) {
-    clear();
-    message.set(text);
-    if (text) timer = setTimeout(clear, 6000);
+  leave(previous: DropTarget) {
+    if (this.target !== previous) return;
+    this._target.set(null);
+    // Native destinations send leave before enter. Keep feedback until next turn.
+    this.timer = setTimeout(() => this.clear(), 0);
   }
 
-  function startLoading() {
-    pendingCount.update((x) => x + 1);
+  clear() {
+    clearTimeout(this.timer);
+    this._active.set(false);
+    this._target.set(null);
   }
-
-  function stopLoading() {
-    pendingCount.update((x) => x - 1);
-  }
-
-  return { message, show, clear, loading, startLoading, stopLoading };
-}
-
-function DragState() {
-  // One feedback record per window: a file drag paints hints only in the
-  // window the pointer is over, so each window keeps its own record.
-  const records = signal<Record<string, { active: boolean; target: DropTarget | null }>>({});
-  const timers: Record<string, ReturnType<typeof setTimeout>> = {};
-
-  function record(winId: string) {
-    return records()[winId] ?? { active: false, target: null };
-  }
-
-  function active(winId: string) {
-    return record(winId).active;
-  }
-
-  function target(winId: string) {
-    return record(winId).target;
-  }
-
-  function set(winId: string, next: { active: boolean; target: DropTarget | null }) {
-    records.update((map) => ({ ...map, [winId]: next }));
-  }
-
-  function enter(winId: string, next: DropTarget) {
-    clearTimeout(timers[winId]);
-    set(winId, { active: true, target: next });
-  }
-
-  function leave(winId: string, previous: DropTarget) {
-    if (target(winId) !== previous) return;
-    set(winId, { active: record(winId).active, target: null });
-    // Native destinations send leave before enter. End feedback next turn
-    // unless the next destination cancels this timer in enter().
-    clearTimeout(timers[winId]);
-    timers[winId] = setTimeout(() => clear(winId), 0);
-  }
-
-  function clear(winId: string) {
-    clearTimeout(timers[winId]);
-    delete timers[winId];
-    records.update((map) => {
-      const next = { ...map };
-      delete next[winId];
-      return next;
-    });
-  }
-
-  function clearAll() {
-    Object.keys(timers).forEach(clear);
-    records.set({});
-  }
-
-  return { active, target, enter, leave, clear, clearAll };
 }
