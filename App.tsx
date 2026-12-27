@@ -2,7 +2,9 @@ import { randomUUID } from "crypto";
 import { cleanup, mount } from "nsh";
 import { Application, Window } from "nsh/desktop";
 import { Shell } from "./src/components/Shell";
-import { AppState, type DocumentState, type WindowState } from "./src/state";
+import { AppState } from "./src/state/app";
+import type { DocumentState } from "./src/state/document";
+import type { WindowState } from "./src/state/window";
 
 function App() {
   const app = new AppState();
@@ -17,7 +19,7 @@ function App() {
   }
 
   function shell(win: WindowState) {
-    return <Shell win={win} preferences={app.preferences} move={(doc) => move(win, doc)} />;
+    return <Shell win={win} move={(doc) => move(win, doc)} />;
   }
 
   function openWindow() {

@@ -4,7 +4,7 @@
 import { Scroll, Text, View } from "nsh";
 import { triCount, vertexCount } from "../mesh";
 import { type ColourMode, type DisplayMode, type Lighting } from "../render";
-import { type DocumentState } from "../state";
+import type { DocumentState } from "../state/document";
 import { ObjectRow } from "./ObjectRow";
 import { Section } from "./Section";
 import { Segmented } from "./Segmented";

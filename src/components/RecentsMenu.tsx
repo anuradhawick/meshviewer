@@ -3,10 +3,10 @@ import { Menu, MenuItem } from "nsh/base";
 import { basename } from "path";
 import historyIcon from "../icons/history.svg";
 import { recentMenuLook } from "../palette";
-import type { ShellProps } from "./Shell";
+import type { WindowState } from "../state/window";
 import { IconButton } from "./IconButton";
 
-export function RecentsMenu(props: Pick<ShellProps, "win" | "preferences">) {
+export function RecentsMenu(props: { win: WindowState }) {
   const open = signal(false);
   const look = recentMenuLook();
   return (
@@ -30,14 +30,14 @@ export function RecentsMenu(props: Pick<ShellProps, "win" | "preferences">) {
     >
       <Text class="px-3 py-2 text-xs font-semibold text-muted-foreground">Recent STL files</Text>
       <If
-        when={props.preferences.recents.length > 0}
+        when={props.win.preferences.recents.length > 0}
         else={
           <MenuItem disabled class={look.row}>
             <Text class="text-sm text-muted-foreground">No recent STL files</Text>
           </MenuItem>
         }
       >
-        <Each of={props.preferences.recents} key={(path) => path}>
+        <Each of={props.win.preferences.recents} key={(path) => path}>
           {(path) => (
             <MenuItem
               class={look.row}

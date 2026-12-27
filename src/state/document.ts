@@ -31,26 +31,26 @@ function sceneObject({ mesh, path }: MeshSource): SceneObject {
 
 export class DocumentState {
   readonly id = randomUUID();
-  private readonly _objects = signal<SceneObject[]>([]);
-  private readonly _camera = signal<Camera>({ ...DEFAULT_CAMERA });
-  private readonly _flags = signal<ViewFlags>({ ...DEFAULT_FLAGS });
-  private _disposed = false;
+  #objects = signal<SceneObject[]>([]);
+  #camera = signal<Camera>({ ...DEFAULT_CAMERA });
+  #flags = signal<ViewFlags>({ ...DEFAULT_FLAGS });
+  #disposed = false;
 
   constructor(sources: MeshSource[] = []) {
     this.add(sources);
   }
 
   get disposed() {
-    return this._disposed;
+    return this.#disposed;
   }
   get objects(): readonly SceneObject[] {
-    return this._objects();
+    return this.#objects();
   }
   get camera(): Readonly<Camera> {
-    return this._camera();
+    return this.#camera();
   }
   get flags(): Readonly<ViewFlags> {
-    return this._flags();
+    return this.#flags();
   }
 
   get name() {
@@ -60,15 +60,15 @@ export class DocumentState {
   }
 
   updateCamera(update: (camera: Readonly<Camera>) => Camera) {
-    if (!this.disposed) this._camera.update(update);
+    if (!this.disposed) this.#camera.update(update);
   }
 
   resetView() {
-    if (!this.disposed) this._camera.set({ ...DEFAULT_CAMERA });
+    if (!this.disposed) this.#camera.set({ ...DEFAULT_CAMERA });
   }
 
   setFlag<K extends keyof ViewFlags>(key: K, value: ViewFlags[K]) {
-    if (!this.disposed) this._flags.update((flags) => ({ ...flags, [key]: value }));
+    if (!this.disposed) this.#flags.update((flags) => ({ ...flags, [key]: value }));
   }
 
   add(sources: MeshSource[]) {
@@ -80,26 +80,26 @@ export class DocumentState {
       added.forEach(release);
       throw error;
     }
-    this._objects.update((list) => [...list, ...added]);
+    this.#objects.update((list) => [...list, ...added]);
   }
 
   setColor(id: number, color: string) {
     if (this.disposed) return;
-    this._objects.update((list) => list.map((obj) => (obj.id === id ? { ...obj, color } : obj)));
+    this.#objects.update((list) => list.map((obj) => (obj.id === id ? { ...obj, color } : obj)));
   }
 
   remove(id: number) {
     const object = this.objects.find((obj) => obj.id === id);
     if (!object) return;
     release(object);
-    this._objects.update((list) => list.filter((obj) => obj.id !== id));
+    this.#objects.update((list) => list.filter((obj) => obj.id !== id));
   }
 
   dispose() {
     if (this.disposed) return;
-    this._disposed = true;
+    this.#disposed = true;
     this.objects.forEach(release);
-    this._objects.set([]);
+    this.#objects.set([]);
   }
 }
 

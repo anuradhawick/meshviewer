@@ -3,7 +3,7 @@
 import { Canvas, type CanvasRenderingContext2D, computed, View, type MouseEvent } from "nsh";
 import { palette } from "../palette";
 import { renderGizmo, sceneFrame } from "../render";
-import { type DocumentState } from "../state";
+import type { DocumentState } from "../state/document";
 import { GpuScene } from "./GpuScene";
 
 export function Viewport(props: { doc: () => DocumentState }) {

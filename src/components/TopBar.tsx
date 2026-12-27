@@ -18,14 +18,14 @@ import { RecentsMenu } from "./RecentsMenu";
 import { IconButton } from "./IconButton";
 
 export function TopBar(props: ShellProps) {
-  const { win, preferences } = props;
+  const { win } = props;
   const totalTabs = computed(() => win.tabs.length);
   const tip = tooltipLook();
 
   return (
     <View class="flex-row items-center gap-2 border-b border-foreground/10 px-2 py-1">
       <DropZone
-        drag={win.drag}
+        win={win}
         target="tabs"
         testID="tabstrip"
         onDrop={(event) => win.files.drop(event.uris)}
@@ -50,7 +50,7 @@ export function TopBar(props: ShellProps) {
                       popupClass={menu.popup}
                       trigger={
                         <Tab
-                          {...fileDropHandlers(win.drag, `tab:${doc().id}`, (event) =>
+                          {...fileDropHandlers(win, `tab:${doc().id}`, (event) =>
                             win.files.dropInto(event.uris, doc()),
                           )}
                           testID={`tab-${doc().id}`}
@@ -96,7 +96,7 @@ export function TopBar(props: ShellProps) {
                               />
                             </View>
                           </View>
-                          <TabDropHint id={doc().id} drag={win.drag} />
+                          <TabDropHint id={doc().id} win={win} />
                         </Tab>
                       }
                     >
@@ -149,7 +149,7 @@ export function TopBar(props: ShellProps) {
               </Each>
             </Tabs>
           </Scroll>
-          <NewTabDropHint drag={win.drag} />
+          <NewTabDropHint win={win} />
           <View class="flex-1" />
         </View>
       </DropZone>
@@ -159,7 +159,7 @@ export function TopBar(props: ShellProps) {
         icon={folderIcon}
         onPress={() => void win.files.pick()}
       />
-      <RecentsMenu win={win} preferences={preferences} />
+      <RecentsMenu win={win} />
       <IconButton
         label="Add meshes to the current view"
         icon={layersIcon}
@@ -175,9 +175,9 @@ export function TopBar(props: ShellProps) {
         />
       </If>
       <IconButton
-        label={preferences.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-        icon={preferences.theme === "dark" ? lightIcon : darkIcon}
-        onPress={() => void preferences.toggleTheme(win.status.show)}
+        label={win.preferences.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        icon={win.preferences.theme === "dark" ? lightIcon : darkIcon}
+        onPress={() => void win.preferences.toggleTheme(win.status.show)}
         testID="theme-toggle"
       />
     </View>

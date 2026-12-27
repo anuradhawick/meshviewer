@@ -17,26 +17,26 @@ function uniqueStls(value: unknown): string[] {
 }
 
 export class Preferences {
-  private readonly _recents = signal<string[]>([]);
-  private readonly report: (message: string) => void;
-  private themeChosen = false;
-  private initialized?: Promise<void>;
-  private recentsLoaded: Promise<void> | null = null;
+  #recents = signal<string[]>([]);
+  #report: (message: string) => void;
+  #themeChosen = false;
+  #initialized?: Promise<void>;
+  #recentsLoaded: Promise<void> | null = null;
 
   constructor(report: (message: string) => void) {
-    this.report = report;
+    this.#report = report;
   }
 
   get theme() {
     return colorScheme();
   }
   get recents(): readonly string[] {
-    return this._recents();
+    return this.#recents();
   }
 
   // Share one storage read across callers; allow a retry if it fails.
-  private loadRecents() {
-    return (this.recentsLoaded ??= Storage.getItem(RECENTS_KEY)
+  #loadRecents() {
+    return (this.#recentsLoaded ??= Storage.getItem(RECENTS_KEY)
       .then((raw) => {
         let saved: unknown = [];
         try {
@@ -44,53 +44,53 @@ export class Preferences {
         } catch {
           /* Ignore malformed history. */
         }
-        this._recents.set(uniqueStls(saved));
+        this.#recents.set(uniqueStls(saved));
       })
       .catch((error) => {
-        this.recentsLoaded = null;
+        this.#recentsLoaded = null;
         throw error;
       }));
   }
 
-  private async restoreTheme() {
+  async #restoreTheme() {
     try {
       const theme = await Storage.getItem(THEME_KEY);
-      if (!this.themeChosen && (theme === "light" || theme === "dark")) setColorScheme(theme);
+      if (!this.#themeChosen && (theme === "light" || theme === "dark")) setColorScheme(theme);
     } catch {
-      this.report("Could not restore appearance preference");
+      this.#report("Could not restore appearance preference");
     }
   }
 
-  private async restoreRecents() {
+  async #restoreRecents() {
     try {
-      await this.loadRecents();
+      await this.#loadRecents();
     } catch {
-      this.report("Could not restore recent files");
+      this.#report("Could not restore recent files");
     }
   }
 
-  private async removeObsoletePreferences() {
+  async #removeObsoletePreferences() {
     try {
       await Storage.removeItem("meshviewer.view-settings");
     } catch {
-      this.report("Could not remove obsolete view preferences");
+      this.#report("Could not remove obsolete view preferences");
     }
   }
 
-  private async restore() {
+  async #restore() {
     await Promise.all([
-      this.restoreTheme(),
-      this.restoreRecents(),
-      this.removeObsoletePreferences(),
+      this.#restoreTheme(),
+      this.#restoreRecents(),
+      this.#removeObsoletePreferences(),
     ]);
   }
 
   init() {
-    return (this.initialized ??= this.restore());
+    return (this.#initialized ??= this.#restore());
   }
 
-  async toggleTheme(onError = this.report) {
-    this.themeChosen = true;
+  async toggleTheme(onError = this.#report) {
+    this.#themeChosen = true;
     const next = colorScheme() === "dark" ? "light" : "dark";
     setColorScheme(next);
     try {
@@ -100,12 +100,12 @@ export class Preferences {
     }
   }
 
-  async remember(path: string, onError = this.report) {
+  async remember(path: string, onError = this.#report) {
     if (!isAbsolute(path) || !/\.stl$/i.test(path)) return;
     try {
-      await this.loadRecents();
+      await this.#loadRecents();
       const next = uniqueStls([normalize(path), ...this.recents]);
-      this._recents.set(next);
+      this.#recents.set(next);
       await Storage.setItem(RECENTS_KEY, JSON.stringify(next));
     } catch {
       onError("Could not save recent files");

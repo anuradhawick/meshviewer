@@ -1,6 +1,6 @@
 // The GPU viewport's renderer: the app's own native scene renderer (mesh-native's
 // gpu.rs, registered as "mesh/scene"), drawn off the JS thread on its own frames.
-// The meshes reach it through the native store (state.ts puts one per object);
+// The meshes reach it through the native store (DocumentState registers each object);
 // the camera, the scene frame and the flags ride as props — each a binding that
 // follows its signal, so the renderer never waits on the JS tree.
 

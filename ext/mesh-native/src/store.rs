@@ -1,7 +1,7 @@
 //! The mesh store: parsed meshes keyed by object id, for the GPU viewport.
 //!
 //! TSX puts a mesh once, when its object is created, and drops it when the
-//! object goes away (state.ts); the renderer reads it on nsh's render thread
+//! object goes away (src/state/document.ts); the renderer reads it on nsh's render thread
 //! and builds the GPU buffers once per mesh — never per frame. The bytes
 //! cross as the app's convention: raw little-endian (`Vec<u8>` ↔ `Uint8Array`).
 

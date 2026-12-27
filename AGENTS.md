@@ -29,7 +29,7 @@ nsh package --target linux [--format deb|rpm|appimage|flatpak]
 - **Entry**: `App.tsx` calls `mount()`; the root declares the first window (`<Window id="main">`, which carries the
   `window` block's launch defaults) and hosts the window scenes — once a root declares `<Window>` scenes, the plain
   root's implicit main window is not opened. Desktop windows come from `nsh/desktop`.
-- **State**: `App.tsx` creates one `AppState` from `src/state.ts` for shared preferences and live window coordination.
+- **State**: `App.tsx` creates one `AppState` from `src/state/app.ts` for shared preferences and live window coordination.
   The declared `main` and imperative `win:<uuid>` windows each pass a `WindowState` to their `Shell` through props.
   State classes expose reactive getters over private nsh signals. Read getters inside bindings so they track changes.
   `WindowState` in `src/state/window.ts` owns tabs and selection, with local drag/status (`ui.ts`) and file actions (`files.ts`).
@@ -54,7 +54,7 @@ nsh package --target linux [--format deb|rpm|appimage|flatpak]
   also run one instance). An "Open With" burst fills the app's only window while it
   holds nothing loaded (at most one empty document); once that window shows a mesh,
   or with several windows open, each burst opens a window of their own (the rule
-  lives in `state.ts`'s `openFiles`).
+  lives in `AppState.openFiles`).
 
 ## Desktop integration & packaging
 
@@ -75,9 +75,11 @@ First deploy needs the repo's Pages source set to "GitHub Actions".
 
 ## Gotchas
 
-- **Browser drag & drop**: dragging a file link from a browser offers `text/x-moz-url`; nsh 0.10.1 routes it through
-  `web_link()` which accepts only http(s), so `file://` URLs are silently discarded — use the **Open…** picker.
-  Upstream: [longbridge/nsh#7185](https://github.com/longbridge/nsh/issues/7185). Don't "fix" app-side.
+- **Browser drag & drop**: dragging a file link from a browser offers `text/x-moz-url`; nsh ≤0.10.1 routed it through
+  `web_link()` which accepts only http(s), so `file://` URLs were silently discarded. Fixed upstream in **nsh 0.11.1**
+  ([longbridge/nsh#7185](https://github.com/longbridge/nsh/issues/7185), PR #7195): `decode_moz_url` now keeps `file://`
+  URLs and routes them to the file-drop path. On 0.11.1+ browser file-link drags work like file-manager drags; on older
+  runtimes use the **Open…** picker. Don't "fix" app-side.
 - **Narrow windows**: the tab strip scrolls horizontally once tabs overflow it (each tab keeps a
   min width, `TopBar.tsx`); the "+ New Tab" drop hint sits outside the scroller so it stays visible.
 - Runtime needs GTK 4.14+ (Ubuntu 24.04+, Debian 13+, Fedora 40+).

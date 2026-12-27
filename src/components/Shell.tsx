@@ -1,6 +1,6 @@
 import { View } from "nsh";
-import type { DocumentState, WindowState } from "../state";
-import type { Preferences } from "../state/preferences";
+import type { DocumentState } from "../state/document";
+import type { WindowState } from "../state/window";
 import { DropZone } from "./DropZone";
 import { EmptyState } from "./EmptyState";
 import { Sidebar } from "./Sidebar";
@@ -10,7 +10,6 @@ import { Viewport } from "./Viewport";
 
 export interface ShellProps {
   win: WindowState;
-  preferences: Preferences;
   move(doc: DocumentState): void;
 }
 
@@ -21,7 +20,7 @@ export function Shell(props: ShellProps) {
       <TopBar {...props} />
       <View class="flex-1 flex-row">
         <DropZone
-          drag={win.drag}
+          win={win}
           target="viewport"
           testID="dropzone"
           onDrop={(event) => win.files.dropInto(event.uris, win.active)}
@@ -32,7 +31,7 @@ export function Shell(props: ShellProps) {
         </DropZone>
         <If when={win.active}>{(doc) => <Sidebar doc={doc} />}</If>
       </View>
-      <StatusBar status={win.status} />
+      <StatusBar win={win} />
     </View>
   );
 }
