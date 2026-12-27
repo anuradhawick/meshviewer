@@ -25,7 +25,9 @@ fn store() -> &'static Mutex<BTreeMap<String, Arc<StoredMesh>>> {
 /// Little-endian bytes as f32 triples; empty or short buffers give none.
 fn f32s(bytes: &[u8]) -> Vec<f32> {
     bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect()
 }
@@ -33,7 +35,9 @@ fn f32s(bytes: &[u8]) -> Vec<f32> {
 /// Little-endian bytes as u32.
 fn u32s(bytes: &[u8]) -> Vec<u32> {
     bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect()
 }

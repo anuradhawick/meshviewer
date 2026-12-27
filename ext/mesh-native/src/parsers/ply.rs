@@ -103,7 +103,7 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
                 // hold it, so the non-list branch doesn't consume the type by
                 // comparing it against "list" (which would drop the property).
                 let first = words.next();
-                if first.as_deref() == Some("list") {
+                if first == Some("list") {
                     let count_kind = words.next().and_then(PlyType::from_name);
                     let item_kind = words.next().and_then(PlyType::from_name);
                     if let (Some(c), Some(i)) = (count_kind, item_kind) {

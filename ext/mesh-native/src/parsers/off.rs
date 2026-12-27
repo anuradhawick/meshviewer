@@ -63,9 +63,11 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
     }
     // Face colours split corners into fresh vertices; the corner indices name
     // the vertex block read above, so keep a snapshot to copy from.
-    let base_positions = per_face_colors
-        .then(|| positions.clone())
-        .unwrap_or_default();
+    let base_positions = if per_face_colors {
+        positions.clone()
+    } else {
+        Default::default()
+    };
 
     for _ in 0..n_faces {
         let Some(line) = lines.get(li) else { break };

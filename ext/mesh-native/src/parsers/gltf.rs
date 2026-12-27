@@ -128,36 +128,30 @@ pub fn parse(bytes: &[u8]) -> Result<MeshData, String> {
             let base = (positions.len() / 3) as u32;
             positions.extend_from_slice(&pos);
 
-            match attributes.get("NORMAL").and_then(|v| v.as_u64()) {
-                Some(n) => {
-                    let norm = doc.read(n as usize, 3)?;
-                    normals = Some(match normals {
-                        Some(mut acc) => {
-                            acc.extend_from_slice(&norm);
-                            acc
-                        }
-                        None => norm,
-                    });
-                }
-                None => {}
-            }
-            match attributes.get("COLOR_0").and_then(|v| v.as_u64()) {
-                Some(c) => {
-                    let col = doc.read(c as usize, 4)?;
-                    // A colour accessor is vec4; keep the rgb triples.
-                    let mut rgb: Vec<f32> = Vec::with_capacity(col.len() / 4 * 3);
-                    for chunk in col.chunks_exact(4) {
-                        rgb.extend_from_slice(&chunk[..3]);
+            if let Some(n) = attributes.get("NORMAL").and_then(|v| v.as_u64()) {
+                let norm = doc.read(n as usize, 3)?;
+                normals = Some(match normals {
+                    Some(mut acc) => {
+                        acc.extend_from_slice(&norm);
+                        acc
                     }
-                    colors = Some(match colors {
-                        Some(mut acc) => {
-                            acc.extend_from_slice(&rgb);
-                            acc
-                        }
-                        None => rgb,
-                    });
+                    None => norm,
+                });
+            }
+            if let Some(c) = attributes.get("COLOR_0").and_then(|v| v.as_u64()) {
+                let col = doc.read(c as usize, 4)?;
+                // A colour accessor is vec4; keep the rgb triples.
+                let mut rgb: Vec<f32> = Vec::with_capacity(col.len() / 4 * 3);
+                for chunk in col.as_chunks::<4>().0 {
+                    rgb.extend_from_slice(&chunk[..3]);
                 }
-                None => {}
+                colors = Some(match colors {
+                    Some(mut acc) => {
+                        acc.extend_from_slice(&rgb);
+                        acc
+                    }
+                    None => rgb,
+                });
             }
 
             match prim.get("indices").and_then(|v| v.as_u64()) {

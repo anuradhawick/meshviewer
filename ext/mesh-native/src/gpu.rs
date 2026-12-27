@@ -194,7 +194,7 @@ fn parse_colour(s: &str) -> Rgba {
     if let Some(open) = s.find('(') {
         let inner = s[open + 1..].trim_end_matches(')');
         let nums: Vec<f32> = inner
-            .split(|c: char| c == ',' || c == ' ' || c == '/')
+            .split([',', ' ', '/'])
             .filter_map(|p| p.trim().parse::<f32>().ok())
             .collect();
         if nums.len() >= 3 {
@@ -475,8 +475,8 @@ impl MeshScene {
         let order = [0usize, 1, 2, 0, 2, 3];
         let mut bytes: Vec<u8> = Vec::with_capacity(6 * 24);
         for i in order {
-            for k in 0..3 {
-                bytes.extend_from_slice(&corners[i][k].to_le_bytes());
+            for b in corners[i] {
+                bytes.extend_from_slice(&b.to_le_bytes());
             }
             for _ in 0..3 {
                 bytes.extend_from_slice(&1.0f32.to_le_bytes());

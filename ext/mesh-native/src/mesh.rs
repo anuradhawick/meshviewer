@@ -17,10 +17,10 @@ impl MeshData {
         if self.positions.is_empty() {
             return Err(format!("No geometry found in {name}"));
         }
-        if self.normals.is_none() {
-            if let Some(indices) = &self.indices {
-                self.normals = Some(compute_normals(&self.positions, indices));
-            }
+        if self.normals.is_none()
+            && let Some(indices) = &self.indices
+        {
+            self.normals = Some(compute_normals(&self.positions, indices));
         }
         Ok(self)
     }
@@ -80,7 +80,7 @@ pub fn compute_normals(positions: &[f32], indices: &[u32]) -> Vec<f32> {
             normals[v as usize * 3 + 2] += n[2];
         }
     }
-    for chunk in normals.chunks_exact_mut(3) {
+    for chunk in normals.as_chunks_mut::<3>().0 {
         let len = (chunk[0] as f64).powi(2) + (chunk[1] as f64).powi(2) + (chunk[2] as f64).powi(2);
         let len = if len == 0.0 { 1.0 } else { len.sqrt() as f32 };
         chunk[0] /= len;
@@ -115,8 +115,10 @@ pub fn f32_le_bytes(v: &[f32]) -> Vec<u8> {
 
 /// Little-endian bytes back as a slice of f32 (the reverse of [`f32_le_bytes`]).
 pub fn f32_from_bytes(b: &[u8]) -> Vec<f32> {
-    b.chunks_exact(4)
-        .map(|c| f32::from_le_bytes(c.try_into().expect("chunk of 4 bytes")))
+    b.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&c| f32::from_le_bytes(c))
         .collect()
 }
 

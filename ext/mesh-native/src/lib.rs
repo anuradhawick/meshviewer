@@ -104,7 +104,7 @@ impl MeshNative {
         let pos = mesh::f32_from_bytes(&positions);
         let mut min = [f32::INFINITY; 3];
         let mut max = [f32::NEG_INFINITY; 3];
-        for chunk in pos.chunks_exact(3) {
+        for chunk in pos.as_chunks::<3>().0 {
             for k in 0..3 {
                 let v = chunk[k];
                 if v < min[k] {
@@ -121,7 +121,7 @@ impl MeshNative {
             (min[2] + max[2]) / 2.0,
         ];
         let mut radius_sq = 0f32;
-        for chunk in pos.chunks_exact(3) {
+        for chunk in pos.as_chunks::<3>().0 {
             let mut d = 0f32;
             for k in 0..3 {
                 let e = chunk[k] - center[k];
