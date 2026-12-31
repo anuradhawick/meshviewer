@@ -103,7 +103,6 @@
       .brand img {
         width: 30px;
         height: 30px;
-        border-radius: 8px;
       }
       .brand a {
         color: inherit;
@@ -154,14 +153,13 @@
       }
 
       .hero {
-        padding: 88px 0 64px;
+        padding-block: 88px 64px;
         text-align: center;
       }
       .hero .icon {
         width: 148px;
         height: 148px;
-        border-radius: 28px;
-        box-shadow: var(--shadow);
+        filter: drop-shadow(0 8px 12px rgb(30 48 15 / 0.14));
       }
       .hero h1 {
         font-size: clamp(34px, 6vw, 56px);
@@ -358,6 +356,31 @@
       footer a:hover {
         color: var(--foreground);
       }
+      @media (max-width: 720px) {
+        .site .wrap {
+          height: auto;
+          flex-direction: column;
+          gap: 4px;
+          padding: 10px 8px;
+        }
+        nav.spacer {
+          display: none;
+        }
+        nav.links {
+          justify-content: center;
+          flex-wrap: wrap;
+        }
+        nav.links a {
+          padding: 4px 6px;
+          font-size: 13px;
+        }
+        .hero {
+          padding-block: 44px;
+        }
+        section {
+          scroll-margin-top: 90px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -385,7 +408,7 @@
         <img
           class="icon"
           src="./icon.png"
-          alt="Mesh Viewer — wireframe cube, sphere and pyramid"
+          alt="Mesh Viewer, a lime green low-poly rabbit"
         />
         <h1>
           A simple, native viewer<br />for
@@ -470,15 +493,22 @@
             <div class="card">
               <h3><span class="dot"></span>Scene tools</h3>
               <p>
-                RGB axis lines, a shaded XY plane and a click-to-reset
-                orientation cube with an axis triad.
+                Toggle the axes and XY plane. Reset zoom, orientation or
+                the entire view with the buttons below the cube.
               </p>
             </div>
             <div class="card">
               <h3><span class="dot"></span>Navigation</h3>
               <p>
-                Orbit by dragging, zoom with the wheel, pan with middle-mouse or
-                Shift/Alt-drag.
+                Drag to orbit, use the wheel or slider to zoom, and pan with
+                the middle mouse button or Shift/Alt-drag.
+              </p>
+            </div>
+            <div class="card">
+              <h3><span class="dot"></span>Object details</h3>
+              <p>
+                Check triangle and vertex counts, copy the file path or open
+                the containing folder from the sidebar.
               </p>
             </div>
             <div class="card">
@@ -503,43 +533,38 @@
         <div class="wrap">
           <h2>Screenshots</h2>
           <p class="sub">
-            The app in dark mode — native GTK 4 window, GPU-rendered.
+            Select a screenshot to see the full-size GTK window.
           </p>
           <div class="shots">
             <figure>
-              <img
-                src="./screenshots/handle-bodyfillet.png"
-                alt="Mesh Viewer in dark mode showing a CAD handle mesh with tabs, sidebar and orientation cube"
-                loading="lazy"
-              />
-              <figcaption>Glue On Can Handle.3mf — 9,812 triangles</figcaption>
+              <a href="./screenshots/trefoil.png">
+                <img
+                  src="./screenshots/trefoil.png"
+                  alt="A blue trefoil knot with triangular wireframe edges over solid faces at 130% zoom"
+                  width="1440" height="900" loading="lazy"
+                />
+              </a>
+              <figcaption>Trefoil.obj · Solid + wire · 5,040 triangles</figcaption>
             </figure>
             <figure>
-              <img
-                src="./screenshots/coaster-casing.png"
-                alt="Mesh Viewer in dark mode showing a coaster casing mesh with tabs, sidebar and orientation cube"
-                loading="lazy"
-              />
-              <figcaption>
-                Coaster Casing for Cork Coasters.3mf — 5,036 triangles
-              </figcaption>
+              <a href="./screenshots/spiral-vase.png">
+                <img
+                  src="./screenshots/spiral-vase.png"
+                  alt="A fluted orange vase with Lambert lighting at 115% zoom"
+                  width="1440" height="900" loading="lazy"
+                />
+              </a>
+              <figcaption>Spiral vase.obj · Solid · 145,440 triangles</figcaption>
             </figure>
             <figure class="wide">
-              <img
-                src="./screenshots/nissangt-r.png"
-                alt="Mesh Viewer in dark mode showing the Nissan GT-R STEP assembly with 2,827,608 triangles"
-                loading="lazy"
-              />
-              <figcaption>
-                <a
-                  href="https://www.steptools.com/docs/stpfiles/bigassy/index.html"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >NissanGT-R.STEP</a
-                >
-                — 2,827,608 triangles from the big-assembly test set. If this
-                opens quickly, your files will too.
-              </figcaption>
+              <a href="./screenshots/gears.png">
+                <img
+                  src="./screenshots/gears.png"
+                  alt="Three interlocking gears in green, blue and orange with separate colour controls in the sidebar"
+                  width="1440" height="900" loading="lazy"
+                />
+              </a>
+              <figcaption>Gear assembly · Three objects · 7,200 triangles</figcaption>
             </figure>
           </div>
         </div>
