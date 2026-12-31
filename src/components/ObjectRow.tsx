@@ -1,5 +1,5 @@
 // One object in the view's list: a name row — colour swatch opening the colour
-// popup, name, triangle count, remove (×). The popup holds the hue slider with
+// popup, name, triangle count, info, remove (×). The popup holds the hue slider with
 // the hex editor below it; every group sits flush with the row edges.
 
 import { signal, Text, View } from "nsh";
@@ -9,6 +9,7 @@ import { triCount } from "../mesh";
 import { colorPickerLook, tooltipLook } from "../palette";
 import { type SceneObject } from "../scene";
 import { IconButton } from "./IconButton";
+import { ObjectInfo } from "./ObjectInfo";
 
 export function ObjectRow(props: {
   obj: () => SceneObject;
@@ -26,7 +27,7 @@ export function ObjectRow(props: {
       onChange={(e) => props.onColor(e.formatted)}
       style={{ minWidth: 0 }}
     >
-      <View class="flex-row items-center gap-2 py-1">
+      <View class="flex-row items-center gap-1 py-1">
         <Popover
           open={open()}
           onOpenChange={({ open: next }) => open.set(next)}
@@ -79,6 +80,7 @@ export function ObjectRow(props: {
         <Text class="text-xs text-muted-foreground">
           {triCount(obj().mesh).toLocaleString()} tris
         </Text>
+        <ObjectInfo obj={obj} />
         <IconButton
           label={`Remove ${obj().name}`}
           icon={closeIcon}

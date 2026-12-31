@@ -81,6 +81,33 @@ impl MeshNative {
             .collect())
     }
 
+    /// Native loads (including recents) need not have a JS filesystem grant.
+    pub async fn open_containing_folder(path: String) -> Result<(), String> {
+        reveal_path(std::path::absolute(path).map_err(|e| e.to_string())?).await
+    }
+
+    /// Source file size in bytes and available timestamps in Unix milliseconds.
+    pub async fn file_info(path: String) -> Result<BTreeMap<String, f64>, String> {
+        let metadata = blocking(move || std::fs::metadata(path))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+        let mut info = BTreeMap::from([("size".to_string(), metadata.len() as f64)]);
+        for (key, time) in [
+            ("created", metadata.created()),
+            ("modified", metadata.modified()),
+        ] {
+            if let Ok(time) = time {
+                let ms = match time.duration_since(std::time::UNIX_EPOCH) {
+                    Ok(d) => d.as_millis() as f64,
+                    Err(e) => -(e.duration().as_millis() as f64),
+                };
+                info.insert(key.to_string(), ms);
+            }
+        }
+        Ok(info)
+    }
+
     /// Read a file from disk and parse it. The path is checked by the caller's
     /// own grants; Rust reads with the app's process permissions, so there is
     /// no size cap here (the TSX `fs/promises` readFile caps at 64 MiB).
