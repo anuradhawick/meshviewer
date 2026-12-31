@@ -92,16 +92,21 @@ sudo apt install libgtk-4-1 libwebkitgtk-6.0-4
 
 | Action | Control |
 | --- | --- |
-| Rotate | Left mouse drag |
-| Pan | Middle mouse drag, or Shift/Alt + drag |
-| Zoom | Mouse wheel or slider below the orientation cube |
-| Reset zoom | Magnifier button below the slider |
+| Show keyboard shortcuts | Click the info icon at the bottom right of the viewport |
+| New tab / window | `Ctrl+T` / `Ctrl+N` |
+| Open / add to current view | `Ctrl+O` / `Ctrl+Shift+O` |
+| Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
+| Close active tab | `Ctrl+W` |
+| Rotate | Left mouse drag or arrow keys |
+| Pan | Middle mouse drag, Shift/Alt + drag, or `Shift` + arrow keys |
+| Zoom | Mouse wheel, slider below the cube, or `+` / `−` (with or without `Ctrl`) |
+| Reset zoom | Magnifier button below the slider or `Ctrl+0` |
 | Reset orientation | Cube button below the slider |
-| Reset view | Click the orientation cube or circular arrow below the slider |
+| Reset view | Click the orientation cube or circular arrow below the slider, or press `Home` |
 | Show or hide an object | Click the eye beside its colour swatch |
 | Inspect dimensions and file details | Click the object’s info button. Dimensions follow the model’s X, Y and Z axes. |
 | Collapse or restore the sidebar | Click the chevron on the divider |
-| Reload every mesh in the tab | Click the bottom-right reload button. Hidden objects reload too. |
+| Reload every mesh in the tab | Click the bottom-right reload button or press `Ctrl+R`. Hidden objects reload too. |
 | Change object colour | Click its colour swatch in the sidebar |
 
 Drop files onto the viewport or an existing tab to add them to that view. Drop onto **New Tab** to open

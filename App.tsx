@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { cleanup, mount } from "nsh";
 import { Application, Window } from "nsh/desktop";
 import { Shell } from "./src/components/Shell";
+import { bindShortcuts } from "./src/shortcuts";
 import { AppState } from "./src/state/app";
 import type { DocumentState } from "./src/state/document";
 import type { WindowState } from "./src/state/window";
@@ -40,6 +41,7 @@ function App() {
     }
   }
 
+  bindShortcuts(app, () => openWindow().create());
   const unsubscribe = Application.on("openFiles", ({ paths }) => app.openFiles(paths, openWindow));
   void app.preferences.init();
   cleanup(() => {

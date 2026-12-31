@@ -9,6 +9,10 @@ export class AppState {
     win?.status.show(message);
   });
 
+  windowById(id: string | undefined) {
+    return id === undefined ? undefined : this.#live.get(id);
+  }
+
   locate(doc: DocumentState) {
     for (const win of this.#live.values()) if (win.tabs.includes(doc)) return win;
   }

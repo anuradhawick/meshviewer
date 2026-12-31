@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { signal } from "nsh";
 import { MeshNative } from "mesh-native";
-import { DEFAULT_CAMERA, type Camera } from "../camera";
+import { DEFAULT_CAMERA, MAX_ZOOM, MIN_ZOOM, type Camera } from "../camera";
 import { bytesOf } from "../io";
 import { type Mesh } from "../mesh";
 import { DEFAULT_FLAGS, type ViewFlags } from "../render";
@@ -62,6 +62,37 @@ export class DocumentState {
 
   updateCamera(update: (camera: Readonly<Camera>) => Camera) {
     if (!this.disposed) this.#camera.update(update);
+  }
+
+  pan(dx: number, dy: number) {
+    this.updateCamera((c) => ({ ...c, panX: c.panX + dx, panY: c.panY + dy }));
+  }
+
+  orbit(yaw: number, pitch: number) {
+    this.updateCamera((c) => ({
+      ...c,
+      yaw: c.yaw + yaw,
+      pitch: Math.max(-1.55, Math.min(1.55, c.pitch + pitch)),
+    }));
+  }
+
+  zoomBy(factor: number) {
+    this.zoomTo(this.camera.zoom * factor);
+  }
+
+  // Anchor is relative to the viewport centre. Only the wheel zooms at the pointer.
+  zoomTo(level: number, anchorX = 0, anchorY = 0) {
+    this.updateCamera((c) => {
+      const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, level));
+      const ratio = zoom / c.zoom;
+      if (ratio === 1) return c;
+      return {
+        ...c,
+        zoom,
+        panX: c.panX + (anchorX - c.panX) * (1 - ratio),
+        panY: c.panY + (anchorY - c.panY) * (1 - ratio),
+      };
+    });
   }
 
   resetZoom() {
