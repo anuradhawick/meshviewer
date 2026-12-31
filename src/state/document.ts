@@ -63,6 +63,15 @@ export class DocumentState {
     if (!this.disposed) this.#camera.update(update);
   }
 
+  resetZoom() {
+    this.updateCamera((camera) => ({ ...camera, zoom: DEFAULT_CAMERA.zoom }));
+  }
+
+  resetOrientation() {
+    const { yaw, pitch } = DEFAULT_CAMERA;
+    this.updateCamera((camera) => ({ ...camera, yaw, pitch }));
+  }
+
   resetView() {
     if (!this.disposed) this.#camera.set({ ...DEFAULT_CAMERA });
   }

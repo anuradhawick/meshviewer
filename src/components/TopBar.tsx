@@ -1,10 +1,9 @@
 // Tabs accept added meshes; New Tab opens a fresh view. The toolbar also
-// holds buttons to open files, add meshes, reset the view and change theme.
+// holds buttons to open files, add meshes and change theme.
 // Every window renders its own TopBar, scoped to the documents it owns.
 
 import { computed, Scroll, Text, View } from "nsh";
 import { ContextMenu, MenuItem, Tab, Tabs, Tooltip } from "nsh/base";
-import resetIcon from "../icons/reset_view.svg";
 import addIcon from "../icons/add.svg";
 import closeIcon from "../icons/close.svg";
 import darkIcon from "../icons/dark_mode.svg";
@@ -166,14 +165,6 @@ export function TopBar(props: ShellProps) {
         onPress={() => void win.files.pickInto(win.active)}
         testID="add-to-view"
       />
-      <If when={win.active}>
-        <IconButton
-          label="Reset view"
-          icon={resetIcon}
-          onPress={() => win.active?.resetView()}
-          testID="reset-view"
-        />
-      </If>
       <IconButton
         label={win.preferences.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
         icon={win.preferences.theme === "dark" ? lightIcon : darkIcon}

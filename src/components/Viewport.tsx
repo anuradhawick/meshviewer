@@ -1,10 +1,16 @@
 // All mesh display modes use the native GPU renderer. Canvas draws only the gizmo.
 
-import { Canvas, type CanvasRenderingContext2D, computed, View, type MouseEvent } from "nsh";
+import { Canvas, type CanvasRenderingContext2D, computed, signal, View, type MouseEvent } from "nsh";
+import { MAX_ZOOM, MIN_ZOOM } from "../camera";
+import orientationIcon from "../icons/reset_orientation.svg";
+import resetIcon from "../icons/reset_view.svg";
+import zoomIcon from "../icons/reset_zoom.svg";
 import { palette } from "../palette";
 import { renderGizmo, sceneFrame } from "../render";
 import type { DocumentState } from "../state/document";
 import { GpuScene } from "./GpuScene";
+import { IconButton } from "./IconButton";
+import { ZoomControl } from "./ZoomControl";
 
 export function Viewport(props: { doc: () => DocumentState }) {
   // Drag state: the last pointer position, and whether this drag pans (Shift or
@@ -29,6 +35,7 @@ export function Viewport(props: { doc: () => DocumentState }) {
   // The viewport's size, tracked from the GPU view's layout: the zoom-to-cursor maths
   // needs it, and the wheel event carries the cursor position but not the box.
   let size = { width: 1, height: 1 };
+  const compact = signal(false);
 
   const drag = (e: { locationX: number; locationY: number }) => {
     if (!last) {
@@ -52,18 +59,12 @@ export function Viewport(props: { doc: () => DocumentState }) {
     }));
   };
 
-  // Wheel zoom stays under the pointer: the point at the cursor keeps its
-  // screen position while the scale changes — panX' = panX + (m - centre)(1 - r).
-  const zoomAt = (e: {
-    delta: { y: number };
-    deltaMode: string;
-    position?: { x: number; y: number };
-  }) => {
-    const dy = e.deltaMode === "lines" ? e.delta.y * 16 : e.delta.y;
-    const mx = e.position?.x ?? size.width / 2;
-    const my = e.position?.y ?? size.height / 2;
+  // Scale around the pointer for wheel input and the viewport centre for the slider.
+  const zoomTo = (level: number, position?: { x: number; y: number }) => {
+    const mx = position?.x ?? size.width / 2;
+    const my = position?.y ?? size.height / 2;
     props.doc().updateCamera((c) => {
-      const zoom = Math.max(0.05, Math.min(100, c.zoom * Math.exp(-dy * 0.0015)));
+      const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, level));
       const ratio = zoom / c.zoom;
       if (ratio === 1) return c;
       return {
@@ -97,7 +98,10 @@ export function Viewport(props: { doc: () => DocumentState }) {
         last = null;
       }}
       onResponderTerminationRequest={() => false}
-      onWheel={zoomAt}
+      onWheel={(e) => {
+        const dy = e.deltaMode === "lines" ? e.delta.y * 16 : e.delta.y;
+        zoomTo(doc().camera.zoom * Math.exp(-dy * 0.0015), e.position);
+      }}
       onMouseEnter={(e) => {
         mousePosition = e.position;
       }}
@@ -135,7 +139,8 @@ export function Viewport(props: { doc: () => DocumentState }) {
           axisZ: palette().axisZ,
         }}
         onLayout={(e) => {
-          size = { width: e.bounds.size.width, height: e.bounds.size.height };
+          size = e.bounds.size;
+          compact.set(size.height < 396);
         }}
         style={{ flex: 1 }}
       />
@@ -146,6 +151,29 @@ export function Viewport(props: { doc: () => DocumentState }) {
         accessibilityLabel="Orientation cube — click to reset the view"
       >
         <Canvas draw={drawGizmo} style={{ width: 96, height: 96 }} />
+      </View>
+      <View class="absolute flex-col items-center gap-2" style={{ top: 112, right: 32, width: 48 }}>
+        <ZoomControl zoom={doc().camera.zoom} zoomTo={zoomTo} compact={compact()} />
+        <View class="flex-col rounded-(--radius) border border-border bg-background/90">
+          <IconButton
+            label="Reset zoom"
+            icon={zoomIcon}
+            onPress={() => doc().resetZoom()}
+            testID="reset-zoom"
+          />
+          <IconButton
+            label="Reset orientation"
+            icon={orientationIcon}
+            onPress={() => doc().resetOrientation()}
+            testID="reset-orientation"
+          />
+          <IconButton
+            label="Reset view"
+            icon={resetIcon}
+            onPress={() => doc().resetView()}
+            testID="reset-view"
+          />
+        </View>
       </View>
     </View>
   );

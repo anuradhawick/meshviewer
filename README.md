@@ -94,8 +94,10 @@ sudo apt install libgtk-4-1 libwebkitgtk-6.0-4
 | --- | --- |
 | Rotate | Left mouse drag |
 | Pan | Middle mouse drag, or Shift/Alt + drag |
-| Zoom | Mouse wheel |
-| Reset view | Click the orientation cube or reset button |
+| Zoom | Mouse wheel or slider below the orientation cube |
+| Reset zoom | Magnifier button below the slider |
+| Reset orientation | Cube button below the slider |
+| Reset view | Click the orientation cube or circular arrow below the slider |
 | Change object colour | Click its colour swatch in the sidebar |
 
 Drop files onto the viewport or an existing tab to add them to that view. Drop onto **New Tab** to open

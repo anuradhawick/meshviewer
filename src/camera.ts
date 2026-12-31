@@ -15,6 +15,10 @@ export interface Camera {
   panY: number;
 }
 
+// Fivefold zoom either side of the fitted view, symmetric on a log scale.
+export const MAX_ZOOM = 5;
+export const MIN_ZOOM = 1 / MAX_ZOOM;
+
 export const DEFAULT_CAMERA: Camera = { yaw: 0.6, pitch: 0.45, zoom: 1, panX: 0, panY: 0 };
 
 /**
