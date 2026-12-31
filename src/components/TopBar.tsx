@@ -1,5 +1,5 @@
 // Tabs accept added meshes; New Tab opens a fresh view. The toolbar also
-// holds buttons to open files, add meshes and change theme.
+// holds buttons to open files and change theme.
 // Every window renders its own TopBar, scoped to the documents it owns.
 
 import { computed, Scroll, Text, View } from "nsh";
@@ -8,7 +8,6 @@ import addIcon from "../icons/add.svg";
 import closeIcon from "../icons/close.svg";
 import darkIcon from "../icons/dark_mode.svg";
 import folderIcon from "../icons/folder_open.svg";
-import layersIcon from "../icons/layers.svg";
 import lightIcon from "../icons/light_mode.svg";
 import { menuItemLook, tabLook, tooltipLook } from "../palette";
 import type { ShellProps } from "./Shell";
@@ -154,17 +153,11 @@ export function TopBar(props: ShellProps) {
       </DropZone>
       <IconButton label="New empty tab" icon={addIcon} onPress={() => win.create()} />
       <IconButton
-        label="Open a mesh file"
+        label="Open meshes in the current tab"
         icon={folderIcon}
         onPress={() => void win.files.pick()}
       />
       <RecentsMenu win={win} />
-      <IconButton
-        label="Add meshes to the current view"
-        icon={layersIcon}
-        onPress={() => void win.files.pickInto(win.active)}
-        testID="add-to-view"
-      />
       <IconButton
         label={win.preferences.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
         icon={win.preferences.theme === "dark" ? lightIcon : darkIcon}

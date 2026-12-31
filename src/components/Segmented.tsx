@@ -10,12 +10,17 @@ export function Segmented<T extends string>(props: {
   labels?: Partial<Record<T, string>>;
 }) {
   return (
-    <View class="flex-row gap-1">
+    <View class="w-full flex-row gap-1">
       {props.options.map((opt) => {
         const on = opt === props.value;
         return (
           <View role="button" onPress={() => props.onChange(opt)} class={chipLook(on)}>
-            <Text class={on ? "text-xs text-primary-foreground" : "text-xs text-foreground"}>
+            <Text
+              class={`text-center text-xs ${on ? "text-primary-foreground" : "text-foreground"}`}
+              style={{ numberOfLines: 1 }}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
               {props.labels?.[opt] ?? opt}
             </Text>
           </View>

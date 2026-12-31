@@ -35,12 +35,24 @@ export class FileActions {
     this.#app = app;
   }
 
-  open(paths: readonly string[]) {
+  open(paths: readonly string[], target = this.#win.active) {
+    return this.#run(paths, target);
+  }
+
+  openTabs(paths: readonly string[]) {
     return this.#run(paths);
   }
-  add(paths: readonly string[], doc: DocumentState | null) {
-    return this.#run(paths, doc);
+
+  async pick() {
+    const target = this.#win.active;
+    try {
+      const paths = await MeshNative.pickFiles();
+      await this.open(paths, target);
+    } catch (error) {
+      this.#destination(target)?.status.show(`Could not open file picker: ${errorMessage(error)}`);
+    }
   }
+
   async reload(doc: DocumentState) {
     if (doc.disposed || !doc.objects.length || reloading.has(doc)) return;
     reloading.add(doc);
@@ -72,17 +84,11 @@ export class FileActions {
     }
   }
 
-  pick() {
-    return this.#choose();
-  }
-  pickInto(doc: DocumentState | null) {
-    return this.#choose(doc);
-  }
   drop(uris: readonly string[]) {
-    return this.open(pathsOf(uris));
+    return this.openTabs(pathsOf(uris));
   }
   dropInto(uris: readonly string[], doc: DocumentState | null) {
-    return this.add(pathsOf(uris), doc);
+    return this.open(pathsOf(uris), doc);
   }
 
   // A captured document can move while a picker or parser is pending.
@@ -111,16 +117,8 @@ export class FileActions {
     for (const { path } of sources) void this.#app.preferences.remember(path, owner.status.show);
   }
 
-  #selectExisting(path: string) {
-    const existing = this.#win.tabs.find((doc) => doc.objects.some((obj) => obj.path === path));
-    if (!existing) return false;
-    this.#win.select(existing);
-    void this.#app.preferences.remember(path, this.#win.status.show);
-    return true;
-  }
-
   // Omitted target opens separate tabs. Null adds a batch to an empty window.
-  async #run(paths: readonly string[], target?: DocumentState | null, reuse = false) {
+  async #run(paths: readonly string[], target?: DocumentState | null) {
     const start = this.#destination(target);
     if (!start || !paths.length) return;
     await start.status.track(async () => {
@@ -130,7 +128,6 @@ export class FileActions {
         if (target?.disposed || (!target && this.#win.disposed)) return;
         const path = normalize(input);
         try {
-          if (reuse && this.#selectExisting(path)) continue;
           const source = { path, mesh: await loadMeshAt(path) };
           if (target !== undefined) sources.push(source);
           else if (!this.#win.disposed) {
@@ -154,14 +151,5 @@ export class FileActions {
       }
       if (failure) owner.status.show(failure);
     });
-  }
-
-  async #choose(target?: DocumentState | null) {
-    try {
-      const paths = await MeshNative.pickFiles();
-      await this.#run(paths, target, target === undefined);
-    } catch (error) {
-      this.#destination(target)?.status.show(`Could not open file picker: ${errorMessage(error)}`);
-    }
   }
 }

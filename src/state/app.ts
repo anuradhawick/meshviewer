@@ -31,7 +31,7 @@ export class AppState {
   openFiles(paths: string[], openWindow: () => WindowState) {
     const sole = this.#live.size === 1 ? this.#live.values().next().value : undefined;
     const fill = sole && sole.tabs.length <= 1 && !sole.tabs[0]?.objects.length;
-    return (fill ? sole : openWindow()).files.open(paths);
+    return (fill ? sole : openWindow()).files.openTabs(paths);
   }
 
   dispose() {

@@ -26,10 +26,10 @@ inspect it. Choose solid or wireframe display, adjust lighting, and view several
 
 **Working with files**
 
-- **Tabs** across the top — one per open mesh, `×` closes a tab. Dropping files onto **New Tab** or the unused tab
+- **Tabs** across the top — one per view, `×` closes a tab. Dropping files onto **New Tab** or the unused tab
   strip opens them as new tabs; dropping onto an existing tab adds meshes to that view. Repeated drops are allowed.
 - **Drag & drop, by zone**: files dropped on the viewport are added to the current view as objects (multi-drop stacks
-  them); **Add to view…** (layers) and **Open…** (folder) pick through the system file picker.
+  them). The folder button opens the system file picker.
 - **Recent STLs**: the history button lists the 50 most recently opened STL paths, newest first, without duplicates;
   remembered between runs.
 
@@ -94,7 +94,7 @@ sudo apt install libgtk-4-1 libwebkitgtk-6.0-4
 | --- | --- |
 | Show keyboard shortcuts | Click the info icon at the bottom right of the viewport |
 | New tab / window | `Ctrl+T` / `Ctrl+N` |
-| Open / add to current view | `Ctrl+O` / `Ctrl+Shift+O` |
+| Open meshes in the current tab | `Ctrl+O` |
 | Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
 | Close active tab | `Ctrl+W` |
 | Rotate | Left mouse drag or arrow keys |
@@ -112,8 +112,8 @@ sudo apt install libgtk-4-1 libwebkitgtk-6.0-4
 Drop files onto the viewport or an existing tab to add them to that view. Drop onto **New Tab** to open
 separate views. You can drop the same file more than once.
 
-The folder button opens files; the layers button adds files to the current view. Opening an existing file
-through the folder button switches to its tab. Files opened from your file manager appear in the running window.
+The folder button, `Ctrl+O` and Recent files add meshes to the current tab, even if the file is already
+open elsewhere. To start a separate view, press `Ctrl+T` first.
 
 ## Tips
 

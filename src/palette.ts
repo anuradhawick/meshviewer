@@ -57,9 +57,8 @@ export function switchLook(): { trackClass: string; thumbClass: string } {
 
 /** A small mutually exclusive choice (Segmented chips): filled while selected. */
 export function chipLook(on: boolean): string {
-  return on
-    ? "rounded-(--radius) bg-primary px-2 py-1"
-    : "rounded-(--radius) px-2 py-1 hover:bg-foreground/10";
+  const base = "flex-1 min-w-0 justify-center rounded-(--radius) px-0.5 py-1";
+  return on ? `${base} bg-primary` : `${base} hover:bg-foreground/10`;
 }
 
 /** A labelled row whose trailing edge holds a control: hover fills, presses dim. */

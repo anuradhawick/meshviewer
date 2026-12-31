@@ -8,8 +8,7 @@ export const commands = {
   "ctrl+w": "Close tab",
   "ctrl+tab": "Next tab",
   "ctrl+shift+tab": "Previous tab",
-  "ctrl+o": "Open file",
-  "ctrl+shift+o": "Add to view",
+  "ctrl+o": "Open in current tab",
   "ctrl+r": "Reload tab",
   "ctrl+0": "Reset zoom",
   home: "Reset view",
@@ -32,10 +31,6 @@ export function bindShortcuts(app: AppState, openWindow: () => void) {
     "ctrl+t": () => win()?.create(),
     "ctrl+n": openWindow,
     "ctrl+o": () => win()?.files.pick(),
-    "ctrl+shift+o": () => {
-      const window = win();
-      window?.files.pickInto(window.active);
-    },
     "ctrl+w": () => {
       const window = win();
       if (window?.active) window.close(window.active);
