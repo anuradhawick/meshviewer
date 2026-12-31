@@ -16,7 +16,7 @@ export function Sidebar(props: { doc: () => DocumentState }) {
   return (
     <View
       testID="sidebar"
-      class="w-64 border-l border-foreground/10 p-3"
+      class="flex-1 p-3"
       style={{ flexDirection: "column" }}
     >
       <Text class="text-sm font-semibold text-foreground">{doc().name}</Text>
