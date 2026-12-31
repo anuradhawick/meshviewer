@@ -4,6 +4,7 @@ import copyIcon from "../icons/copy.svg";
 import folderIcon from "../icons/folder_open.svg";
 import infoIcon from "../icons/info.svg";
 import resizeIcon from "../icons/resize.svg";
+import { objectBounds } from "../render";
 import { palette } from "../palette";
 import { triCount, vertexCount } from "../mesh";
 import type { SceneObject } from "../scene";
@@ -13,6 +14,12 @@ function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const unit = Math.min(3, Math.floor(Math.log(bytes) / Math.log(1024)));
   return `${(bytes / 1024 ** unit).toFixed(2)} ${["B", "KiB", "MiB", "GiB"][unit]}`;
+}
+
+function dimensions(obj: SceneObject) {
+  const size = objectBounds(obj.mesh.positions).size;
+  const unit = /\.3mf$/i.test(obj.path) ? "mm" : "model units";
+  return size.map((n) => Number(n.toPrecision(6))).join(" × ") + " " + unit;
 }
 
 function timestamp(ms: number | undefined): string {
@@ -104,7 +111,11 @@ export function ObjectInfo(props: { obj: () => SceneObject }) {
   }
 
   return (
-    <View ref={(node) => { trigger = node; }}>
+    <View
+      ref={(node) => {
+        trigger = node;
+      }}
+    >
       <IconButton
         label={`Information about ${obj().name}`}
         testID={`object-info-${obj().id}`}
@@ -140,7 +151,10 @@ export function ObjectInfo(props: { obj: () => SceneObject }) {
           >
             <View class="flex-row items-center gap-1">
               <View class="size-8 items-center justify-center" style={{ pointerEvents: "none" }}>
-                <Image src={resizeIcon} style={{ width: 16, height: 16, tintColor: palette().text }} />
+                <Image
+                  src={resizeIcon}
+                  style={{ width: 16, height: 16, tintColor: palette().text }}
+                />
               </View>
               <Text class="text-sm font-semibold text-foreground">Object information</Text>
             </View>
@@ -149,6 +163,7 @@ export function ObjectInfo(props: { obj: () => SceneObject }) {
                 <Detail label="File name" value={obj().name} />
                 <Detail label="Triangles" value={triCount(obj().mesh).toLocaleString()} />
                 <Detail label="Vertices" value={vertexCount(obj().mesh).toLocaleString()} />
+                <Detail label="X × Y × Z" value={dimensions(obj())} />
                 <If
                   when={file()}
                   else={

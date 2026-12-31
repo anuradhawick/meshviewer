@@ -98,6 +98,10 @@ sudo apt install libgtk-4-1 libwebkitgtk-6.0-4
 | Reset zoom | Magnifier button below the slider |
 | Reset orientation | Cube button below the slider |
 | Reset view | Click the orientation cube or circular arrow below the slider |
+| Show or hide an object | Click the eye beside its colour swatch |
+| Inspect dimensions and file details | Click the object’s info button. Dimensions follow the model’s X, Y and Z axes. |
+| Collapse or restore the sidebar | Click the chevron on the divider |
+| Reload every mesh in the tab | Click the bottom-right reload button. Hidden objects reload too. |
 | Change object colour | Click its colour swatch in the sidebar |
 
 Drop files onto the viewport or an existing tab to add them to that view. Drop onto **New Tab** to open

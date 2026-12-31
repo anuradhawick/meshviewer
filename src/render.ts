@@ -44,7 +44,7 @@ const boundsCache = new WeakMap<Float32Array, Bounds>();
 /** One object's bounds: native when the extension is there (a large mesh's
  * bounds is a per-vertex loop the interpreter must not pay), the JS loop
  * otherwise. */
-function objectBounds(pos: Float32Array): Bounds {
+export function objectBounds(pos: Float32Array): Bounds {
   const hit = boundsCache.get(pos);
   if (hit) return hit;
   if (!nativeBoundsBroken && pos.length > 0) {

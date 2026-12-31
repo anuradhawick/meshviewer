@@ -1,14 +1,17 @@
 import { Text, View } from "nsh";
 import { MAX_ZOOM } from "../camera";
 
-export function ZoomControl(props: { compact: boolean; zoom: number; zoomTo: (level: number) => void }) {
-  const travel = () => props.compact ? 28 : 48;
-  const centre = () => travel() + 28;
+export function ZoomControl(props: {
+  travel: number;
+  zoom: number;
+  zoomTo: (level: number) => void;
+}) {
+  const centre = () => props.travel + 28;
   const percent = () => Math.round(props.zoom * 100);
-  const offset = () => -travel() * Math.log(props.zoom) / Math.log(MAX_ZOOM);
+  const offset = () => (-props.travel * Math.log(props.zoom)) / Math.log(MAX_ZOOM);
 
   function move(y: number) {
-    const position = Math.max(-1, Math.min(1, (centre() - y) / travel()));
+    const position = Math.max(-1, Math.min(1, (centre() - y) / props.travel));
     props.zoomTo(MAX_ZOOM ** position);
   }
 
@@ -34,7 +37,7 @@ export function ZoomControl(props: { compact: boolean; zoom: number; zoomTo: (le
         onResponderRelease={(e) => move(e.locationY)}
       >
         <Text class="text-sm font-semibold text-foreground">+</Text>
-        <View class="w-0.5 rounded-full bg-foreground/30" style={{ height: travel() * 2 }} />
+        <View class="w-0.5 rounded-full bg-foreground/30" style={{ height: props.travel * 2 }} />
         <Text class="text-sm font-semibold text-foreground">−</Text>
         <View class="absolute h-px w-5 bg-foreground/40" style={{ top: centre() - 1 }} />
         <View

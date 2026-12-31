@@ -1,7 +1,15 @@
 // All mesh display modes use the native GPU renderer. Canvas draws only the gizmo.
 
-import { Canvas, type CanvasRenderingContext2D, computed, signal, View, type MouseEvent } from "nsh";
+import {
+  Canvas,
+  type CanvasRenderingContext2D,
+  computed,
+  signal,
+  View,
+  type MouseEvent,
+} from "nsh";
 import { MAX_ZOOM, MIN_ZOOM } from "../camera";
+import reloadIcon from "../icons/reload.svg";
 import orientationIcon from "../icons/reset_orientation.svg";
 import resetIcon from "../icons/reset_view.svg";
 import zoomIcon from "../icons/reset_zoom.svg";
@@ -12,7 +20,7 @@ import { GpuScene } from "./GpuScene";
 import { IconButton } from "./IconButton";
 import { ZoomControl } from "./ZoomControl";
 
-export function Viewport(props: { doc: () => DocumentState }) {
+export function Viewport(props: { doc: () => DocumentState; onReload: () => void }) {
   // Drag state: the last pointer position, and whether this drag pans (Shift or
   // Alt held at press — the mode is latched for the whole drag, so pressing an
   // extra key mid-drag doesn't flip it).
@@ -35,7 +43,7 @@ export function Viewport(props: { doc: () => DocumentState }) {
   // The viewport's size, tracked from the GPU view's layout: the zoom-to-cursor maths
   // needs it, and the wheel event carries the cursor position but not the box.
   let size = { width: 1, height: 1 };
-  const compact = signal(false);
+  const sliderTravel = signal(48);
 
   const drag = (e: { locationX: number; locationY: number }) => {
     if (!last) {
@@ -114,7 +122,11 @@ export function Viewport(props: { doc: () => DocumentState }) {
       }}
     >
       <GpuScene
-        meshes={doc().objects.map((o) => ({ id: String(o.id), color: o.color }))}
+        meshes={doc().objects.map((o) => ({
+          id: String(o.id),
+          color: o.color,
+          visible: o.visible,
+        }))}
         yaw={doc().camera.yaw}
         pitch={doc().camera.pitch}
         zoom={doc().camera.zoom}
@@ -140,7 +152,8 @@ export function Viewport(props: { doc: () => DocumentState }) {
         }}
         onLayout={(e) => {
           size = e.bounds.size;
-          compact.set(size.height < 396);
+          // Reserve room for the cube, percentage, resets and bottom reload button.
+          sliderTravel.set(Math.max(12, Math.min(48, Math.floor((size.height - 332) / 2))));
         }}
         style={{ flex: 1 }}
       />
@@ -153,7 +166,7 @@ export function Viewport(props: { doc: () => DocumentState }) {
         <Canvas draw={drawGizmo} style={{ width: 96, height: 96 }} />
       </View>
       <View class="absolute flex-col items-center gap-2" style={{ top: 112, right: 32, width: 48 }}>
-        <ZoomControl zoom={doc().camera.zoom} zoomTo={zoomTo} compact={compact()} />
+        <ZoomControl zoom={doc().camera.zoom} zoomTo={zoomTo} travel={sliderTravel()} />
         <View class="flex-col rounded-(--radius) border border-border bg-background/90">
           <IconButton
             label="Reset zoom"
@@ -175,6 +188,19 @@ export function Viewport(props: { doc: () => DocumentState }) {
           />
         </View>
       </View>
+      <If when={doc().objects.length > 0}>
+        <View
+          class="absolute rounded-(--radius) border border-border bg-background/90"
+          style={{ bottom: 8, right: 40 }}
+        >
+          <IconButton
+            label="Reload all meshes in this tab from disk"
+            icon={reloadIcon}
+            onPress={props.onReload}
+            testID="reload-tab"
+          />
+        </View>
+      </If>
     </View>
   );
 }

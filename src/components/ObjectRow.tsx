@@ -1,11 +1,12 @@
 // One object in the view's list: a name row — colour swatch opening the colour
-// popup, name, triangle count, info, remove (×). The popup holds the hue slider with
+// popup, name, info, remove (×). The popup holds the hue slider with
 // the hex editor below it; every group sits flush with the row edges.
 
 import { signal, Text, View } from "nsh";
 import { ColorField, ColorPicker, ColorSlider, Popover, Tooltip } from "nsh/base";
 import closeIcon from "../icons/close.svg";
-import { triCount } from "../mesh";
+import eyeIcon from "../icons/eye.svg";
+import hiddenIcon from "../icons/eye_off.svg";
 import { colorPickerLook, tooltipLook } from "../palette";
 import { type SceneObject } from "../scene";
 import { IconButton } from "./IconButton";
@@ -14,6 +15,7 @@ import { ObjectInfo } from "./ObjectInfo";
 export function ObjectRow(props: {
   obj: () => SceneObject;
   onColor: (color: string) => void;
+  onToggle: () => void;
   onRemove: () => void;
 }) {
   const obj = props.obj;
@@ -28,6 +30,12 @@ export function ObjectRow(props: {
       style={{ minWidth: 0 }}
     >
       <View class="flex-row items-center gap-1 py-1">
+        <IconButton
+          label={`${obj().visible ? "Hide" : "Show"} ${obj().name}`}
+          icon={obj().visible ? eyeIcon : hiddenIcon}
+          onPress={props.onToggle}
+          testID={`toggle-object-${obj().id}`}
+        />
         <Popover
           open={open()}
           onOpenChange={({ open: next }) => open.set(next)}
@@ -76,9 +84,6 @@ export function ObjectRow(props: {
           }
         >
           {obj().name}
-        </Text>
-        <Text class="text-xs text-muted-foreground">
-          {triCount(obj().mesh).toLocaleString()} tris
         </Text>
         <ObjectInfo obj={obj} />
         <IconButton

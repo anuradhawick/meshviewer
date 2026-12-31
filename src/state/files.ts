@@ -23,6 +23,9 @@ function pathsOf(uris: readonly string[]) {
     });
 }
 
+// A reload follows its document across windows.
+const reloading = new WeakSet<DocumentState>();
+
 export class FileActions {
   #win: WindowState;
   #app: AppState;
@@ -38,6 +41,37 @@ export class FileActions {
   add(paths: readonly string[], doc: DocumentState | null) {
     return this.#run(paths, doc);
   }
+  async reload(doc: DocumentState) {
+    if (doc.disposed || !doc.objects.length || reloading.has(doc)) return;
+    reloading.add(doc);
+    try {
+      await this.#win.status.track(async () => {
+        // Read sequentially to bound peak memory, without retaining old mesh buffers.
+        const sources = doc.objects.map(({ id, path }) => ({ id, path }));
+        const failures: string[] = [];
+        let count = 0;
+        for (const { id, path } of sources) {
+          if (doc.disposed) return;
+          if (!doc.objects.some((obj) => obj.id === id)) continue;
+          try {
+            if (doc.replaceMesh(id, await loadMeshAt(path))) count++;
+          } catch (error) {
+            failures.push(basename(path));
+            console.warn("Cannot reload", path, error);
+          }
+        }
+        const summary = `Reloaded ${count} of ${sources.length} ${sources.length === 1 ? "mesh" : "meshes"}`;
+        this.#destination(doc)?.status.show(
+          failures.length
+            ? `${summary}. Kept existing geometry for ${failures.join(", ")}`
+            : summary,
+        );
+      });
+    } finally {
+      reloading.delete(doc);
+    }
+  }
+
   pick() {
     return this.#choose();
   }

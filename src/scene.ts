@@ -9,6 +9,7 @@ export interface SceneObject {
   name: string;
   /** The object's colour as `#rrggbb`; the renderer shades it by brightness. */
   color: string;
+  visible: boolean;
   mesh: Mesh;
   /** The source file's path. */
   path: string;

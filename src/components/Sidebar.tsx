@@ -14,11 +14,7 @@ export function Sidebar(props: { doc: () => DocumentState }) {
   const doc = props.doc; // an accessor: read it inside JSX so bindings follow tab switches
 
   return (
-    <View
-      testID="sidebar"
-      class="flex-1 p-3"
-      style={{ flexDirection: "column" }}
-    >
+    <Scroll testID="sidebar" class="flex-1" contentClass="flex-col p-3">
       <Text class="text-sm font-semibold text-foreground">{doc().name}</Text>
       <Text class="text-xs text-muted-foreground">
         {doc()
@@ -82,18 +78,19 @@ export function Sidebar(props: { doc: () => DocumentState }) {
 
       <If when={doc().objects.length > 0}>
         <Section title={`Objects (${doc().objects.length})`} />
-        <Scroll testID="objects-list" class="flex-1" style={{ minHeight: 0 }}>
+        <View testID="objects-list">
           <Each of={doc().objects} key={(o) => o.id}>
             {(obj) => (
               <ObjectRow
                 obj={obj}
+                onToggle={() => doc().toggleVisibility(obj().id)}
                 onColor={(c) => doc().setColor(obj().id, c)}
                 onRemove={() => doc().remove(obj().id)}
               />
             )}
           </Each>
-        </Scroll>
+        </View>
       </If>
-    </View>
+    </Scroll>
   );
 }

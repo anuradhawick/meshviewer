@@ -15,7 +15,7 @@
 //! pipeline. Wire edges come from barycentric coordinates in the fragment
 //! shader; camera changes only upload small uniform buffers.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use nsh_core::JsonValue;
 use nsh_gpu::{GpuContext, GpuFrame, GpuRenderer, wgpu};
@@ -576,6 +576,7 @@ impl GpuRenderer for MeshScene {
             }
             "meshes" => {
                 self.order.clear();
+                let mut loaded = BTreeSet::new();
                 if let Some(arr) = value.and_then(JsonValue::as_array) {
                     for entry in arr {
                         let id = entry
@@ -590,10 +591,15 @@ impl GpuRenderer for MeshScene {
                                 .unwrap_or("#000000"),
                         );
                         if !id.is_empty() {
-                            self.order.push((id, color.rgb));
+                            loaded.insert(id.clone());
+                            if entry.get("visible").and_then(JsonValue::as_bool) != Some(false) {
+                                self.order.push((id, color.rgb));
+                            }
                         }
                     }
                 }
+                // Hidden objects stay uploaded until removed or replaced.
+                self.meshes.retain(|id, _| loaded.contains(id));
             }
             _ => {}
         }
@@ -637,9 +643,6 @@ impl GpuRenderer for MeshScene {
 
         // The objects' buffers, once per object: built when an id first
         // appears in the prop list, dropped when it leaves.
-        let want: BTreeMap<String, ()> =
-            self.order.iter().map(|(id, _)| (id.clone(), ())).collect();
-        self.meshes.retain(|id, _| want.contains_key(id));
         for (id, _) in &self.order {
             if self.meshes.contains_key(id) {
                 continue;

@@ -12,11 +12,12 @@ export interface MeshSource {
   path: string;
 }
 
-function sceneObject({ mesh, path }: MeshSource): SceneObject {
+function sceneObject({ mesh, path }: MeshSource, previous?: SceneObject): SceneObject {
   const object = {
     id: newSceneObjectId(),
     name: mesh.name,
-    color: randomObjectColor(),
+    color: previous?.color ?? randomObjectColor(),
+    visible: previous?.visible ?? true,
     mesh,
     path,
   };
@@ -95,6 +96,23 @@ export class DocumentState {
   setColor(id: number, color: string) {
     if (this.disposed) return;
     this.#objects.update((list) => list.map((obj) => (obj.id === id ? { ...obj, color } : obj)));
+  }
+
+  toggleVisibility(id: number) {
+    if (this.disposed) return;
+    this.#objects.update((list) =>
+      list.map((obj) => (obj.id === id ? { ...obj, visible: !obj.visible } : obj)),
+    );
+  }
+
+  replaceMesh(id: number, mesh: Mesh) {
+    const previous = this.objects.find((obj) => obj.id === id);
+    if (this.disposed || !previous) return false;
+    // A new store key invalidates the GPU buffer. Keep edits made during the read.
+    const next = sceneObject({ mesh, path: previous.path }, previous);
+    this.#objects.update((list) => list.map((obj) => (obj.id === id ? next : obj)));
+    release(previous);
+    return true;
   }
 
   remove(id: number) {

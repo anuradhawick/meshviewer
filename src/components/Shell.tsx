@@ -1,5 +1,8 @@
-import { signal, View } from "nsh";
-import { ResizablePanel, ResizablePanelGroup } from "nsh/base";
+import { Image, signal, Text, View } from "nsh";
+import { ResizablePanel, ResizablePanelGroup, Tooltip } from "nsh/base";
+import collapseIcon from "../icons/collapse.svg";
+import expandIcon from "../icons/expand.svg";
+import { palette, tooltipLook } from "../palette";
 import type { DocumentState } from "../state/document";
 import type { WindowState } from "../state/window";
 import { DropZone } from "./DropZone";
@@ -17,13 +20,16 @@ export interface ShellProps {
 export function Shell(props: ShellProps) {
   const win = props.win;
   const sidebarWidth = signal(256);
+  const collapsed = signal(false);
+  const label = () => (collapsed() ? "Show sidebar" : "Hide sidebar");
+  const tip = tooltipLook();
   return (
     <View class="flex-1 flex-col bg-background" testID="app-shell">
       <TopBar {...props} />
       <ResizablePanelGroup
         class="flex-1"
         handleAccessibilityLabel="Resize sidebar"
-        handleClass="bg-foreground/10 group-hover:bg-primary group-active:bg-primary group-focus-visible:bg-primary"
+        handleClass="w-[3px] bg-foreground/20 group-hover:bg-primary group-active:bg-primary group-focus-visible:bg-primary"
       >
         <ResizablePanel minSize={240}>
           <DropZone
@@ -33,13 +39,33 @@ export function Shell(props: ShellProps) {
             onDrop={(event) => win.files.dropInto(event.uris, win.active)}
           >
             <If when={win.active} else={<EmptyState />}>
-              {(doc) => <Viewport doc={doc} />}
+              {(doc) => <Viewport doc={doc} onReload={() => win.files.reload(doc())} />}
             </If>
           </DropZone>
+          <If when={win.active}>
+            <View
+              role="button"
+              testID="toggle-sidebar"
+              accessibilityLabel={label()}
+              tooltip={
+                <Tooltip class={tip.bubble}>
+                  <Text class={tip.label}>{label()}</Text>
+                </Tooltip>
+              }
+              class="absolute right-0 items-center justify-center rounded-l-lg border border-border bg-background hover:bg-muted"
+              style={{ top: "50%", marginTop: -24, width: 20, height: 48, cursor: "pointer" }}
+              onPress={() => collapsed.set(!collapsed())}
+            >
+              <Image
+                src={collapsed() ? expandIcon : collapseIcon}
+                style={{ width: 18, height: 18, tintColor: palette().text }}
+              />
+            </View>
+          </If>
         </ResizablePanel>
         <ResizablePanel
           fixed
-          visible={!!win.active}
+          visible={!!win.active && !collapsed()}
           size={sidebarWidth()}
           minSize={224}
           onResize={({ size }) => sidebarWidth.set(size)}

@@ -7,7 +7,7 @@
 import { gpuView } from "nsh";
 
 interface GpuSceneProps {
-  meshes: { id: string; color: string }[];
+  meshes: { id: string; color: string; visible: boolean }[];
   yaw: number;
   pitch: number;
   zoom: number;
