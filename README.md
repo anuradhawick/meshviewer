@@ -22,6 +22,19 @@
 Mesh Viewer is a lightweight desktop tool for quickly looking at 3D meshes: drop a file in, orbit it, colour it,
 inspect it. Choose solid or wireframe display, adjust lighting, and view several meshes together.
 
+## Sample meshes
+
+Try the models shown in the [screenshot gallery](https://anuradhawick.com/meshviewer/#screenshots).
+
+| Sample | Triangles | What to try |
+| --- | ---: | --- |
+| [Trefoil](web/meshes/trefoil.obj) (OBJ) | 5,040 | Choose **Solid + wire** to see how the triangles follow the knot. |
+| [Spiral vase](web/meshes/spiral-vase.obj) (OBJ) | 145,440 | Use **Lambert** lighting and orbit the vase to inspect the flutes. |
+| [Gear assembly](web/meshes/gears.zip) (ZIP) | 7,200 | Extract the archive and drop all three OBJ files together into the viewport. |
+
+The gears are also available separately as [Drive gear](web/meshes/drive-gear.obj),
+[Pinion](web/meshes/pinion.obj) and [Idler](web/meshes/idler.obj).
+
 ## Features
 
 **Working with files**

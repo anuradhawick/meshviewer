@@ -306,6 +306,21 @@
         text-align: center;
       }
 
+      .shots figcaption a {
+        color: var(--foreground);
+        text-underline-offset: 3px;
+        text-decoration-color: var(--brand);
+      }
+      .shots figcaption a:hover {
+        text-decoration-thickness: 2px;
+      }
+      .shots .download {
+        display: block;
+        width: fit-content;
+        margin: 6px auto;
+        font-weight: 600;
+      }
+
       .install {
         text-align: center;
       }
@@ -533,7 +548,7 @@
         <div class="wrap">
           <h2>Screenshots</h2>
           <p class="sub">
-            Select a screenshot to see the full-size GTK window.
+            Select a screenshot to enlarge it, or download the mesh to try it in Mesh Viewer.
           </p>
           <div class="shots">
             <figure>
@@ -544,7 +559,10 @@
                   width="1440" height="900" loading="lazy"
                 />
               </a>
-              <figcaption>Trefoil.obj · Solid + wire · 5,040 triangles</figcaption>
+              <figcaption>
+                Trefoil.obj · Solid + wire · 5,040 triangles
+                <a class="download" href="./meshes/trefoil.obj" download="Trefoil.obj">Download Trefoil (OBJ, 199 KB)</a>
+              </figcaption>
             </figure>
             <figure>
               <a href="./screenshots/spiral-vase.png">
@@ -554,7 +572,10 @@
                   width="1440" height="900" loading="lazy"
                 />
               </a>
-              <figcaption>Spiral vase.obj · Solid · 145,440 triangles</figcaption>
+              <figcaption>
+                Spiral vase.obj · Solid · 145,440 triangles
+                <a class="download" href="./meshes/spiral-vase.obj" download="Spiral vase.obj">Download Spiral vase (OBJ, 5.2 MB)</a>
+              </figcaption>
             </figure>
             <figure class="wide">
               <a href="./screenshots/gears.png">
@@ -564,7 +585,15 @@
                   width="1440" height="900" loading="lazy"
                 />
               </a>
-              <figcaption>Gear assembly · Three objects · 7,200 triangles</figcaption>
+              <figcaption>
+                Gear assembly · Three objects · 7,200 triangles
+                <a class="download" href="./meshes/gears.zip" download>Download all three gears (ZIP, 55 KB)</a>
+                Extract the ZIP and drop all three OBJ files together into the viewport.<br />
+                Individual files &nbsp;
+                <a href="./meshes/drive-gear.obj" download="Drive gear.obj">Drive gear</a> ·
+                <a href="./meshes/pinion.obj" download="Pinion.obj">Pinion</a> ·
+                <a href="./meshes/idler.obj" download="Idler.obj">Idler</a>
+              </figcaption>
             </figure>
           </div>
         </div>
