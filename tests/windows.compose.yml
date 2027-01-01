@@ -1,0 +1,20 @@
+# Optional interactive Windows guest on a Linux host with KVM.
+services:
+  windows:
+    image: docker.io/dockurr/windows
+    environment:
+      VERSION: "11"
+      RAM_SIZE: "8G"
+      CPU_CORES: "4"
+      DISK_SIZE: "64G"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "127.0.0.1:8006:8006"
+    volumes:
+      - "./vmdir/storage:/storage"
+      - "./vmdir/shared:/shared:ro"
+    stop_grace_period: 2m

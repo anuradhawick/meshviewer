@@ -135,6 +135,10 @@ open elsewhere. To start a separate view, press `Ctrl+T` first.
 - For files dragged from a web browser, use the folder button if dropping does not work.
 - If tab names become too narrow, widen the window or close unused tabs.
 
+## Windows testing
+
+See [Testing on Windows with Docker](tests/README.md).
+
 ## License
 
 GPL-3.0-only — see [LICENSE](LICENSE).

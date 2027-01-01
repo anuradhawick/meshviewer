@@ -1,4 +1,4 @@
-name: Release Linux packages
+name: Release Linux and Windows packages
 
 on:
   workflow_dispatch:
@@ -12,19 +12,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: linux-release
+  group: meshviewer-release
   cancel-in-progress: false
 
 jobs:
-  release:
+  validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      APPIMAGE_EXTRACT_AND_RUN: '1'
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -52,6 +48,48 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
+  windows:
+    needs: validate
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: '0.12'
+          nsh-setup: 'false'
+
+      - name: Package Windows x64
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          nsh package --target windows --app-version "$env:RELEASE_VERSION" --out dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive dist/MeshViewer.zip -DestinationPath "$env:RUNNER_TEMP/verify"
+          foreach ($file in 'MeshViewer.exe', 'nsh/bundle.nshc', 'nsh/app.json') {
+            if (!(Test-Path "$env:RUNNER_TEMP/verify/MeshViewer/$file" -PathType Leaf)) {
+              throw "Missing $file in Windows package"
+            }
+          }
+          Rename-Item dist/MeshViewer.zip "MeshViewer-$env:RELEASE_VERSION-windows-x64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-${{ needs.validate.outputs.tag }}
+          path: dist/*-windows-x64.zip
+          if-no-files-found: error
+
+  linux:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APPIMAGE_EXTRACT_AND_RUN: '1'
+    steps:
+      - uses: actions/checkout@v4
+
       # Docs (nsh.dev/docs/installation#platform-tools): building native Rust on
       # Linux needs libgtk-4-dev + clang; the rest of this app needs nothing else.
       - name: Install native build dependencies
@@ -73,7 +111,7 @@ jobs:
 
       - name: Check and package
         env:
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
           nsh check
@@ -86,19 +124,43 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-x86_64-${{ steps.release.outputs.tag }}
+          name: linux-x86_64-${{ needs.validate.outputs.tag }}
           path: |
             dist/*.deb
             dist/*.AppImage
             dist/SHA256SUMS
           if-no-files-found: error
 
+  release:
+    needs: [validate, linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x86_64-${{ needs.validate.outputs.tag }}
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64-${{ needs.validate.outputs.tag }}
+          path: dist
+
+      - name: Complete release checksums
+        working-directory: dist
+        run: |
+          sha256sum --check SHA256SUMS
+          sha256sum ./*-windows-x64.zip >> SHA256SUMS
+
       - name: Create tag and publish release
         env:
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_TAG" dist/*.deb dist/*.AppImage dist/SHA256SUMS \
+          gh release create "$RELEASE_TAG" dist/*.deb dist/*.AppImage dist/*-windows-x64.zip dist/SHA256SUMS \
             --target "$GITHUB_SHA" --title "Mesh Viewer $RELEASE_TAG" --generate-notes --draft
           if [[ "$RELEASE_TAG" == *-* ]]; then
             gh release edit "$RELEASE_TAG" --draft=false --prerelease

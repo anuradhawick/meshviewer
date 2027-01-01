@@ -4,3 +4,6 @@ target/
 # Screenshots written by the visual probes on the desktop target
 shots*/
 shot-*.png
+
+# Local Windows VM disk and shared files
+/tests/vmdir/
