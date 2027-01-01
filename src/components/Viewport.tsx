@@ -138,14 +138,23 @@ export function Viewport(props: { doc: () => DocumentState; onReload: () => void
         style={{ flex: 1 }}
       />
       <View
-        style={{ position: "absolute", top: 8, right: 56 - cube() / 2, width: cube(), height: cube() }}
+        style={{
+          position: "absolute",
+          top: 8,
+          right: 56 - cube() / 2,
+          width: cube(),
+          height: cube(),
+        }}
         role="button"
         onPress={() => props.doc().resetView()}
         accessibilityLabel="Orientation cube — click to reset the view"
       >
         <Canvas draw={drawGizmo} style={{ width: cube(), height: cube() }} />
       </View>
-      <View class="absolute flex-col items-center gap-2" style={{ top: cube() + 16, right: 32, width: 48 }}>
+      <View
+        class="absolute flex-col items-center gap-2"
+        style={{ top: cube() + 16, right: 32, width: 48 }}
+      >
         <ZoomControl
           zoom={doc().camera.zoom}
           zoomTo={(level) => doc().zoomTo(level)}

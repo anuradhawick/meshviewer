@@ -1,4 +1,4 @@
-name: Release Linux and Windows packages
+name: Release Linux, Windows and macOS packages
 
 on:
   workflow_dispatch:
@@ -80,6 +80,35 @@ jobs:
           path: dist/*-windows-x64.zip
           if-no-files-found: error
 
+  macos:
+    needs: validate
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: '0.12'
+
+      - name: Package macOS for Apple silicon
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          nsh package --target macos --arch arm64 --sign - --app-version "$RELEASE_VERSION" --out dist
+          app=dist/MeshViewer.app
+          executable=$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
+          test "$(lipo -archs "$app/Contents/MacOS/$executable")" = arm64
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "dist/MeshViewer-$RELEASE_VERSION-macos-arm64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64-${{ needs.validate.outputs.tag }}
+          path: dist/*-macos-arm64.zip
+          if-no-files-found: error
+
   linux:
     needs: validate
     runs-on: ubuntu-24.04
@@ -132,7 +161,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [validate, linux, windows]
+    needs: [validate, linux, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -149,18 +178,23 @@ jobs:
           name: windows-x64-${{ needs.validate.outputs.tag }}
           path: dist
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-arm64-${{ needs.validate.outputs.tag }}
+          path: dist
+
       - name: Complete release checksums
         working-directory: dist
         run: |
           sha256sum --check SHA256SUMS
-          sha256sum ./*-windows-x64.zip >> SHA256SUMS
+          sha256sum ./*-windows-x64.zip ./*-macos-arm64.zip >> SHA256SUMS
 
       - name: Create tag and publish release
         env:
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_TAG" dist/*.deb dist/*.AppImage dist/*-windows-x64.zip dist/SHA256SUMS \
+          gh release create "$RELEASE_TAG" dist/*.deb dist/*.AppImage dist/*-windows-x64.zip dist/*-macos-arm64.zip dist/SHA256SUMS \
             --target "$GITHUB_SHA" --title "Mesh Viewer $RELEASE_TAG" --generate-notes --draft
           if [[ "$RELEASE_TAG" == *-* ]]; then
             gh release edit "$RELEASE_TAG" --draft=false --prerelease

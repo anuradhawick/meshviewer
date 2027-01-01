@@ -48,20 +48,23 @@ export function bindShortcuts(app: AppState, openWindow: () => void) {
 
   const zoomIn = () => doc()?.zoomBy(1.2);
   const zoomOut = () => doc()?.zoomBy(1 / 1.2);
-  keymap.bind({
-    plus: zoomIn,
-    "shift+plus": zoomIn,
-    "ctrl+plus": zoomIn,
-    "ctrl+shift+plus": zoomIn,
-    minus: zoomOut,
-    "ctrl+minus": zoomOut,
-    left: () => doc()?.orbit(-0.1, 0),
-    right: () => doc()?.orbit(0.1, 0),
-    up: () => doc()?.orbit(0, -0.1),
-    down: () => doc()?.orbit(0, 0.1),
-    "shift+left": () => doc()?.pan(-24, 0),
-    "shift+right": () => doc()?.pan(24, 0),
-    "shift+up": () => doc()?.pan(0, -24),
-    "shift+down": () => doc()?.pan(0, 24),
-  }, { when: "notEditing", repeat: true });
+  keymap.bind(
+    {
+      plus: zoomIn,
+      "shift+plus": zoomIn,
+      "ctrl+plus": zoomIn,
+      "ctrl+shift+plus": zoomIn,
+      minus: zoomOut,
+      "ctrl+minus": zoomOut,
+      left: () => doc()?.orbit(-0.1, 0),
+      right: () => doc()?.orbit(0.1, 0),
+      up: () => doc()?.orbit(0, -0.1),
+      down: () => doc()?.orbit(0, 0.1),
+      "shift+left": () => doc()?.pan(-24, 0),
+      "shift+right": () => doc()?.pan(24, 0),
+      "shift+up": () => doc()?.pan(0, -24),
+      "shift+down": () => doc()?.pan(0, 24),
+    },
+    { when: "notEditing", repeat: true },
+  );
 }

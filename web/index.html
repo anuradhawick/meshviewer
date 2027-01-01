@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mesh Viewer — Native 3D mesh viewer for Windows and Linux</title>
+    <title>Mesh Viewer — Native 3D mesh viewer for Windows, macOS and Linux</title>
     <meta
       name="description"
-      content="Open and inspect OBJ, STL, 3MF, PLY, glTF/GLB, OFF and STEP files on Windows and Linux. Compare meshes in tabs or view them together in 3D."
+      content="Open and inspect OBJ, STL, 3MF, PLY, glTF/GLB, OFF and STEP files on Windows, macOS and Linux. Compare meshes in tabs or view them together in 3D."
     />
     <link rel="icon" type="image/png" href="./icon.png" />
-    <meta property="og:title" content="Mesh Viewer for Windows and Linux" />
+    <meta property="og:title" content="Mesh Viewer for Windows, macOS and Linux" />
     <meta
       property="og:description"
-      content="A native 3D mesh viewer for Windows and Linux — OBJ, STL, 3MF, PLY, glTF/GLB, OFF, STEP."
+      content="A native 3D mesh viewer for Windows, macOS and Linux — OBJ, STL, 3MF, PLY, glTF/GLB, OFF, STEP."
     />
     <meta property="og:image" content="./icon.png" />
     <style>
@@ -325,7 +325,7 @@
         text-align: center;
       }
       .install .grid {
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
         text-align: left;
       }
       .install .card {
@@ -438,7 +438,7 @@
         />
         <h1>
           A native 3D mesh viewer<br />for
-          <span class="accent">Windows and Linux</span>
+          <span class="accent">Windows, macOS and Linux</span>
         </h1>
         <p class="lede">
           Drop in a mesh, orbit it and inspect the wireframe. Compare models
@@ -545,7 +545,7 @@
             <div class="card">
               <h3><span class="dot"></span>Native &amp; light</h3>
               <p>
-                Native desktop controls on Windows and Linux, with GPU rendering
+                Native desktop controls on Windows, macOS and Linux, with GPU rendering
                 powered by Rust and wgpu.
               </p>
             </div>
@@ -614,7 +614,7 @@
           <p class="sub">
             Choose your platform under <strong>Assets</strong> on
             <a href="https://github.com/anuradhawick/meshviewer/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.
-            Both platforms need a compatible graphics adapter.
+            All platforms need a compatible graphics adapter.
           </p>
           <div class="grid">
             <article class="card">
@@ -628,6 +628,18 @@
                 Choose <strong>Extract All</strong> in File Explorer, then run
                 <code>MeshViewer.exe</code>. Keep the <code>nsh</code> folder
                 beside it.
+              </p>
+            </article>
+            <article class="card">
+              <h3><span class="dot"></span>macOS · Apple silicon</h3>
+              <p>
+                Download the ZIP ending in <code>-macos-arm64.zip</code>.
+                Double-click it in Finder and drag <code>MeshViewer.app</code>
+                to <strong>Applications</strong>.
+              </p>
+              <p>
+                This build is ad hoc signed and has not been notarized by Apple.
+                macOS may block it on first launch.
               </p>
             </article>
             <article class="card">
