@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mesh Viewer — a simple, native viewer for common mesh formats</title>
+    <title>Mesh Viewer — Native 3D mesh viewer for Windows and Linux</title>
     <meta
       name="description"
-      content="Mesh Viewer is a simple, native viewer for common mesh formats: OBJ, STL, 3MF, PLY, glTF/GLB, OFF and STEP. Native GTK 4 on Linux, GPU rendering, drag & drop, tabs."
+      content="Open and inspect OBJ, STL, 3MF, PLY, glTF/GLB, OFF and STEP files on Windows and Linux. Compare meshes in tabs or view them together in 3D."
     />
     <link rel="icon" type="image/png" href="./icon.png" />
-    <meta property="og:title" content="Mesh Viewer" />
+    <meta property="og:title" content="Mesh Viewer for Windows and Linux" />
     <meta
       property="og:description"
-      content="A simple, native viewer for common mesh formats — OBJ, STL, 3MF, PLY, glTF/GLB, OFF, STEP."
+      content="A native 3D mesh viewer for Windows and Linux — OBJ, STL, 3MF, PLY, glTF/GLB, OFF, STEP."
     />
     <meta property="og:image" content="./icon.png" />
     <style>
@@ -324,6 +324,17 @@
       .install {
         text-align: center;
       }
+      .install .grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+        text-align: left;
+      }
+      .install .card {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .install .card p + p {
+        margin-top: 12px;
+      }
       pre.code {
         text-align: left;
         max-width: 560px;
@@ -331,9 +342,9 @@
         background: var(--card);
         border: 1px solid var(--border);
         border-radius: var(--radius);
-        padding: 16px 18px;
-        overflow-x: auto;
-        font-size: 14px;
+        padding: 12px;
+        white-space: pre-wrap;
+        font-size: 13px;
       }
       pre.code .prompt {
         color: var(--muted-foreground);
@@ -426,14 +437,12 @@
           alt="Mesh Viewer, a lime green low-poly rabbit"
         />
         <h1>
-          A simple, native viewer<br />for
-          <span class="accent">common mesh formats</span>
+          A native 3D mesh viewer<br />for
+          <span class="accent">Windows and Linux</span>
         </h1>
         <p class="lede">
-          Native GTK 4 window on Linux, GPU-rendered meshes, tabs per file, drag
-          &amp; drop. Built with
-          <a href="https://nsh.dev" target="_blank" rel="noopener noreferrer" style="color: inherit">Native Shell</a> —
-          TSX UI, Rust renderer.
+          Drop in a mesh, orbit it and inspect the wireframe. Compare models
+          in separate tabs or view them together in one scene.
         </p>
         <div class="cta">
           <a class="btn primary" href="#install">Get started</a>
@@ -536,8 +545,8 @@
             <div class="card">
               <h3><span class="dot"></span>Native &amp; light</h3>
               <p>
-                Real GTK 4 widgets and a wgpu renderer — no Electron, no
-                webview.
+                Native desktop controls on Windows and Linux, with GPU rendering
+                powered by Rust and wgpu.
               </p>
             </div>
           </div>
@@ -603,31 +612,46 @@
         <div class="wrap">
           <h2>Install</h2>
           <p class="sub">
-            Download a Linux x86_64 package from
-            <a href="https://github.com/anuradhawick/meshviewer/releases" target="_blank" rel="noopener noreferrer"
-              >GitHub Releases</a
-            >. Choose the Debian package for desktop integration, or the
-            AppImage to run directly.
+            Choose your platform under <strong>Assets</strong> on
+            <a href="https://github.com/anuradhawick/meshviewer/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.
+            Both platforms need a compatible graphics adapter.
           </p>
-          <h3>Debian / Ubuntu</h3>
-          <pre
-            class="code"
-          ><span class="prompt">$ </span><span class="cmd">sudo apt install ./meshviewer_*.deb</span></pre>
-          <p class="note">
-            Adds Mesh Viewer to your application menu and Open With choices for
-            supported mesh files. Your default file associations stay unchanged.
-          </p>
-          <h3>AppImage</h3>
-          <pre
-            class="code"
-          ><span class="prompt">$ </span><span class="cmd">chmod +x MeshViewer-x86_64.AppImage</span>
+          <div class="grid">
+            <article class="card">
+              <h3><span class="dot"></span>Windows x64 · Portable ZIP</h3>
+              <p>
+                Look for the file ending in <code>-windows-x64.zip</code>.
+                If the only ZIP is <strong>Source code</strong>, that release
+                has no Windows build.
+              </p>
+              <p>
+                Choose <strong>Extract All</strong> in File Explorer, then run
+                <code>MeshViewer.exe</code>. Keep the <code>nsh</code> folder
+                beside it.
+              </p>
+            </article>
+            <article class="card">
+              <h3><span class="dot"></span>Linux x64 · Debian / Ubuntu</h3>
+              <p>
+                Download the <code>.deb</code> package to add Mesh Viewer to
+                your application menu and <strong>Open With</strong> choices.
+                Run this in your downloads folder.
+              </p>
+              <pre class="code"><span class="prompt">$ </span><span class="cmd">sudo apt install ./meshviewer_*.deb</span></pre>
+            </article>
+            <article class="card">
+              <h3><span class="dot"></span>Linux x64 · AppImage</h3>
+              <p>
+                Download the AppImage and make it executable to run it directly.
+                This package also needs WebKitGTK 6.0.
+              </p>
+              <pre class="code"><span class="prompt">$ </span><span class="cmd">chmod +x MeshViewer-x86_64.AppImage</span>
 <span class="prompt">$ </span><span class="cmd">./MeshViewer-x86_64.AppImage</span></pre>
+            </article>
+          </div>
           <p class="note">
-            Requires a GPU and GTK 4.14+ (Ubuntu 24.04 or a compatible newer
-            system). The AppImage also uses your system's WebKitGTK 6.0. On
-            Ubuntu, install
-            <code>libgtk-4-1</code> and <code>libwebkitgtk-6.0-4</code> if
-            needed.
+            Both Linux packages require GTK 4.14 or newer. For the AppImage on Ubuntu 24.04 or newer,
+            install <code>libgtk-4-1</code> and <code>libwebkitgtk-6.0-4</code> if needed.
           </p>
         </div>
       </section>

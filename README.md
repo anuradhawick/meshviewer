@@ -5,8 +5,8 @@
 <h1 align="center">Mesh Viewer</h1>
 
 <p align="center">
-  <strong>A simple, native viewer for common mesh formats.</strong><br>
-  OBJ · STL · 3MF · PLY · glTF / GLB · OFF · STEP in a native GTK 4 window on Linux, with GPU-rendered meshes.<br>
+  <strong>A native 3D mesh viewer for Windows and Linux.</strong><br>
+  OBJ · STL · 3MF · PLY · glTF / GLB · OFF · STEP<br>
   Built with <a href="https://nsh.dev">Native Shell</a> — TSX UI, native widgets, no Electron, no webview.
 </p>
 
@@ -60,7 +60,7 @@ The gears are also available separately as [Drive gear](web/meshes/drive-gear.ob
 **App**
 
 - **Preferences** remembered between runs (light/dark mode, recents); follows the system theme.
-- **Native everything**: real GTK 4 widgets (Pango text, system dialogs), no embedded browser.
+- **Native desktop UI** with system file dialogs on Windows and Linux, GTK 4 on Linux and GPU rendering via wgpu on both platforms.
 
 ## Supported formats
 
@@ -76,8 +76,22 @@ The gears are also available separately as [Drive gear](web/meshes/drive-gear.ob
 
 ## Install
 
-Download the Linux x86_64 `.deb` or `.AppImage` from [Releases](https://github.com/anuradhawick/meshviewer/releases).
-Mesh Viewer requires a GPU and GTK 4.14 or newer, such as on Ubuntu 24.04 or a compatible newer system.
+Choose a package under **Assets** on [GitHub Releases](https://github.com/anuradhawick/meshviewer/releases).
+Both platforms require a compatible graphics adapter.
+
+### Windows x64
+
+Download the portable ZIP ending in `-windows-x64.zip`.
+If you only see **Source code (zip)**, that release has no Windows build.
+
+1. In File Explorer, right-click the ZIP and choose **Extract All**.
+2. Open the extracted `MeshViewer` folder and run `MeshViewer.exe`. Keep the `nsh` folder beside it.
+3. Drag a mesh into the window or press `Ctrl+O` to open one.
+
+### Linux x86_64
+
+Use the Debian package for desktop integration or run the AppImage directly.
+Both require GTK 4.14 or newer, available on Ubuntu 24.04 and newer.
 
 **Debian / Ubuntu**
 
@@ -137,7 +151,8 @@ open elsewhere. To start a separate view, press `Ctrl+T` first.
 
 ## Windows testing
 
-See [Testing on Windows with Docker](tests/README.md).
+See [Testing on Windows with Docker](tests/README.md) for the standard build and the optional
+software OpenGL build for virtual machines.
 
 ## License
 
