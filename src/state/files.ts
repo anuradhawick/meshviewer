@@ -1,4 +1,5 @@
-import { basename, normalize } from "path";
+import { basename, isAbsolute, normalize } from "path";
+import { fileURLToPath } from "url";
 import { MeshNative } from "mesh-native";
 import { loadMeshAt } from "../io";
 import { triCount } from "../mesh";
@@ -12,15 +13,19 @@ function errorMessage(error: unknown): string {
 }
 
 function pathsOf(uris: readonly string[]) {
-  return uris
-    .filter((uri) => uri.startsWith("file://"))
-    .map((uri) => {
+  const paths: string[] = [];
+  for (const uri of uris) {
+    if (isAbsolute(uri)) {
+      paths.push(uri);
+    } else if (/^file:\/\//i.test(uri)) {
       try {
-        return decodeURIComponent(uri.slice(7));
+        paths.push(fileURLToPath(uri));
       } catch {
-        return uri.slice(7);
+        // Ignore invalid file URLs without dropping the other files in the batch.
       }
-    });
+    }
+  }
+  return paths;
 }
 
 // A reload follows its document across windows.
