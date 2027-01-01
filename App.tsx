@@ -42,10 +42,17 @@ function App() {
   }
 
   bindShortcuts(app, () => openWindow().create());
-  const unsubscribe = Application.on("openFiles", ({ paths }) => app.openFiles(paths, openWindow));
+  const unsubscribeReopen = Application.on("reopen", () => {
+    // Finder can send openFiles next, which reuses this empty window.
+    if (!app.hasWindows) openWindow().create();
+  });
+  const unsubscribeFiles = Application.on("openFiles", ({ paths }) =>
+    app.openFiles(paths, openWindow),
+  );
   void app.preferences.init();
   cleanup(() => {
-    unsubscribe();
+    unsubscribeReopen();
+    unsubscribeFiles();
     app.dispose();
   });
 

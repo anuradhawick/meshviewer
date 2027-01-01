@@ -9,6 +9,10 @@ export class AppState {
     win?.status.show(message);
   });
 
+  get hasWindows() {
+    return this.#live.size > 0;
+  }
+
   windowById(id: string | undefined) {
     return id === undefined ? undefined : this.#live.get(id);
   }
