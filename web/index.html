@@ -343,11 +343,18 @@
         min-width: 0;
         overflow-wrap: anywhere;
       }
-      .install .flatpak {
+      .install .wide {
         grid-column: 1 / -1;
       }
-      .install .flatpak pre {
+      .install .wide pre {
         max-width: none;
+      }
+      .install .grid + .sub {
+        margin-top: 18px;
+      }
+      .install .card pre + p {
+        margin-top: 12px;
+        font-size: 13.5px;
       }
       .install .card p + p {
         margin-top: 12px;
@@ -650,6 +657,32 @@
         <div class="wrap">
           <h2>Install</h2>
           <p class="sub">
+            Install the latest stable release for your account. Close Mesh Viewer and run the same command to update.
+          </p>
+          <div class="grid">
+            <article class="card wide">
+              <h3><span class="dot"></span>macOS (Apple silicon) and Linux (x64)</h3>
+              <pre class="code"><span class="prompt">$ </span><span class="cmd">curl -fsSL https://anuradhawick.com/meshviewer/install.sh | sh</span></pre>
+              <p class="note">
+                On macOS, open MeshViewer.app in your home Applications folder. Apple has not notarized this app.
+                On Linux, use the applications menu. GTK 4.14 or newer is required.
+                <a href="https://github.com/anuradhawick/meshviewer/blob/main/web/install.sh">Inspect shell script</a>
+              </p>
+            </article>
+            <article class="card wide">
+              <h3><span class="dot"></span>Windows x64 · PowerShell</h3>
+              <pre class="code"><span class="prompt">PS&gt; </span><span class="cmd">irm https://anuradhawick.com/meshviewer/install.ps1 | iex</span></pre>
+              <p class="note">
+                Open Mesh Viewer from the Start menu.
+                <a href="https://github.com/anuradhawick/meshviewer/blob/main/web/install.ps1">Inspect PowerShell script</a>
+              </p>
+            </article>
+          </div>
+          <p class="sub">
+            <a href="https://github.com/anuradhawick/meshviewer#install">Version selection, custom directories and uninstall instructions</a>
+          </p>
+          <h2>Manual downloads</h2>
+          <p class="sub">
             Choose your platform under <strong>Assets</strong> on
             <a href="https://github.com/anuradhawick/meshviewer/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.
             All platforms need a compatible graphics adapter.
@@ -680,7 +713,7 @@
                 macOS may block it on first launch.
               </p>
             </article>
-            <article class="card flatpak">
+            <article class="card wide">
               <h3><span class="dot"></span>Linux x64 · Flatpak</h3>
               <p>
                 Download <code>MeshViewer.flatpak</code> from GitHub Releases and run these commands

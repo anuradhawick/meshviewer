@@ -76,8 +76,46 @@ The gears are also available separately as [Drive gear](web/meshes/drive-gear.ob
 
 ## Install
 
+Install the latest stable release for your user account. The installers download
+the prebuilt app from GitHub Releases and check its SHA-256 checksum before
+extracting it. All platforms need a compatible graphics adapter.
+
+**macOS (Apple silicon) and Linux (x86_64)**
+
+```sh
+curl -fsSL https://anuradhawick.com/meshviewer/install.sh | sh
+```
+
+On macOS, open `MeshViewer.app` in `~/Applications`. The app is ad hoc signed
+and Apple has not notarized it. On Linux, use the applications menu or
+`~/.local/bin/MeshViewer`. Linux requires GTK 4.14 or newer.
+
+**Windows (x64) in PowerShell**
+
+```powershell
+irm https://anuradhawick.com/meshviewer/install.ps1 | iex
+```
+
+Open **Mesh Viewer** from the Start menu. The app lives in
+`%LOCALAPPDATA%\Programs\MeshViewer`.
+
+Close Mesh Viewer and rerun the same command to update. To inspect the installers
+or use additional options, download [install.sh](web/install.sh) or
+[install.ps1](web/install.ps1) and run it locally.
+
+| Action | macOS and Linux | Windows PowerShell |
+| --- | --- | --- |
+| Install a specific release | `sh install.sh --version 0.1.5` | `.\install.ps1 -Version 0.1.5` |
+| Choose an installation prefix | `sh install.sh --dir "$HOME/Apps"` | `.\install.ps1 -InstallDir "$HOME\Apps"` |
+| Uninstall and keep preferences | `sh install.sh --uninstall` | `.\install.ps1 -Uninstall` |
+
+For a custom installation, pass the same directory option when updating or
+uninstalling. The repository’s [root install.sh](install.sh) builds from source
+on Linux. Use the installer that created your installation to remove it.
+
+## Manual downloads
+
 Choose a package under **Assets** on [GitHub Releases](https://github.com/anuradhawick/meshviewer/releases).
-All platforms require a compatible graphics adapter.
 
 ### Windows x64
 
