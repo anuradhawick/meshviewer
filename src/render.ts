@@ -71,7 +71,12 @@ export function sceneFrame(objects: readonly SceneObject[]): {
   const size: V3 = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
   // Half the union box diagonal encloses every vertex at every camera angle.
   const radius = Math.hypot(...size) / 2 || 1;
-  const planeExtent = Math.max(Math.abs(min[0]), Math.abs(max[0]), Math.abs(min[1]), Math.abs(max[1]));
+  const planeExtent = Math.max(
+    Math.abs(min[0]),
+    Math.abs(max[0]),
+    Math.abs(min[1]),
+    Math.abs(max[1]),
+  );
   return { center, radius, planeExtent };
 }
 
