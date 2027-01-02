@@ -1,7 +1,7 @@
+import { randomUUID } from "crypto";
 import { basename, isAbsolute, normalize } from "path";
 import { fileURLToPath } from "url";
 import { MeshNative } from "mesh-native";
-import { loadMeshAt, releaseMesh } from "../io";
 import type { MeshSource, DocumentState } from "./document";
 import type { AppState } from "./app";
 import type { WindowState } from "./window";
@@ -70,9 +70,9 @@ export class FileActions {
           if (doc.disposed) return;
           if (!doc.objects.some((obj) => obj.id === id)) continue;
           try {
-            const mesh = await loadMeshAt(path);
+            const mesh = await MeshNative.load(path, randomUUID());
             if (doc.replaceMesh(id, mesh)) count++;
-            else releaseMesh(mesh);
+            else MeshNative.dropMesh(mesh.id);
           } catch (error) {
             failures.push(basename(path));
             console.warn("Cannot reload", path, error);
@@ -134,9 +134,9 @@ export class FileActions {
         if (target?.disposed || (!target && this.#win.disposed)) break;
         const path = normalize(input);
         try {
-          const source = { path, mesh: await loadMeshAt(path) };
+          const source = { path, mesh: await MeshNative.load(path, randomUUID()) };
           if (target !== undefined) sources.push(source);
-          else if (this.#win.disposed) releaseMesh(source.mesh);
+          else if (this.#win.disposed) MeshNative.dropMesh(source.mesh.id);
           else {
             this.#openOne(source);
             this.#win.status.clear();
@@ -149,7 +149,7 @@ export class FileActions {
 
       const owner = this.#destination(target);
       if (!owner) {
-        for (const { mesh } of sources) releaseMesh(mesh);
+        for (const { mesh } of sources) MeshNative.dropMesh(mesh.id);
         return;
       }
       if (target !== undefined && sources.length) {

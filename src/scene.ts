@@ -2,7 +2,7 @@
 // each with its own colour. Objects are plain data — no signals, no identity
 // beyond the id — so the renderer can sort and shade them as one scene.
 
-import { type MeshSummary } from "./mesh";
+import type { MeshSummary } from "mesh-native";
 
 export interface SceneObject {
   id: string;

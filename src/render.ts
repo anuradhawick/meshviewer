@@ -1,8 +1,10 @@
 // Scene framing and the small Canvas orientation gizmo. Meshes render in gpu.rs.
 import type { CanvasRenderingContext2D } from "nsh";
-import type { Bounds, V3 } from "./mesh";
+import type { MeshBounds } from "mesh-native";
 import { type SceneObject } from "./scene";
 import { type Camera, rotationMatrix } from "./camera";
+
+type V3 = [number, number, number];
 
 export type Lighting = "flat" | "lambert" | "twoside";
 export type ColourMode = "solid" | "normal" | "vertex";
@@ -41,20 +43,17 @@ export interface Palette {
  * Union bounds of every object in the scene: objects keep their model-space
  * positions and scales as loaded, and the view fits the whole union.
  */
-function sceneBounds(objects: readonly SceneObject[]): Bounds {
-  if (!objects.length) return { center: [0, 0, 0], radius: 1, size: [0, 0, 0] };
+function sceneBounds(objects: readonly SceneObject[]): MeshBounds {
+  if (!objects.length) return { min: [0, 0, 0], max: [0, 0, 0] };
   const min: V3 = [Infinity, Infinity, Infinity];
   const max: V3 = [-Infinity, -Infinity, -Infinity];
   for (const { mesh } of objects) {
     for (let k = 0; k < 3; k++) {
-      min[k] = Math.min(min[k], mesh.min[k]);
-      max[k] = Math.max(max[k], mesh.max[k]);
+      min[k] = Math.min(min[k], mesh.bounds.min[k]);
+      max[k] = Math.max(max[k], mesh.bounds.max[k]);
     }
   }
-  const center: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
-  const size: V3 = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
-  // Half the union box diagonal encloses every vertex at every camera angle.
-  return { center, radius: Math.hypot(...size) / 2 || 1, size };
+  return { min, max };
 }
 
 /**
@@ -67,14 +66,13 @@ export function sceneFrame(objects: readonly SceneObject[]): {
   radius: number;
   planeExtent: number;
 } {
-  const b = sceneBounds(objects);
-  const planeExtent = Math.max(
-    Math.abs(b.center[0] - b.size[0] / 2),
-    Math.abs(b.center[0] + b.size[0] / 2),
-    Math.abs(b.center[1] - b.size[1] / 2),
-    Math.abs(b.center[1] + b.size[1] / 2),
-  );
-  return { center: b.center, radius: b.radius, planeExtent };
+  const { min, max } = sceneBounds(objects);
+  const center: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+  const size: V3 = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+  // Half the union box diagonal encloses every vertex at every camera angle.
+  const radius = Math.hypot(...size) / 2 || 1;
+  const planeExtent = Math.max(Math.abs(min[0]), Math.abs(max[0]), Math.abs(min[1]), Math.abs(max[1]));
+  return { center, radius, planeExtent };
 }
 
 /** The orientation cube and axis triad for the top-right corner. */

@@ -22,7 +22,8 @@ function fileSize(bytes: number): string {
 }
 
 function dimensions(obj: SceneObject) {
-  const size = obj.mesh.max.map((v, i) => v - obj.mesh.min[i]);
+  const { min, max } = obj.mesh.bounds;
+  const size = max.map((v, i) => v - min[i]);
   const unit = /\.3mf$/i.test(obj.path) ? "mm" : "model units";
   return size.map((n) => Number(n.toPrecision(6))).join(" × ") + " " + unit;
 }

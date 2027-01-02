@@ -22,6 +22,12 @@ pub struct MeshSummary {
     pub vertex_count: usize,
     pub triangle_count: usize,
     pub has_colors: bool,
+    pub bounds: MeshBounds,
+}
+
+/// Axis-aligned model-space bounds in XYZ order.
+#[derive(JsObject)]
+pub struct MeshBounds {
     pub min: Vec<f64>,
     pub max: Vec<f64>,
 }
@@ -49,8 +55,10 @@ fn register_mesh(id: String, name: String, mesh: MeshData) -> Result<MeshSummary
         vertex_count: mesh.vertex_count(),
         triangle_count: mesh.triangle_count(),
         has_colors: !colors.is_empty(),
-        min: min.into(),
-        max: max.into(),
+        bounds: MeshBounds {
+            min: min.into(),
+            max: max.into(),
+        },
     };
     store::put(
         &summary.id,
@@ -160,8 +168,8 @@ mod tests {
         assert_eq!(summary.vertex_count, 4);
         assert_eq!(summary.triangle_count, 2);
         assert!(summary.has_colors);
-        assert_eq!(summary.min, [-2., 0., 1.]);
-        assert_eq!(summary.max, [4., 3., 1.]);
+        assert_eq!(summary.bounds.min, [-2., 0., 1.]);
+        assert_eq!(summary.bounds.max, [4., 3., 1.]);
         let stored = store::get(id).unwrap();
         assert_eq!(stored.positions, mesh.positions);
         assert_eq!(stored.colors, mesh.colors.unwrap());

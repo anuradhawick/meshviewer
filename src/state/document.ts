@@ -1,8 +1,7 @@
 import { randomUUID } from "crypto";
 import { signal } from "nsh";
 import { DEFAULT_CAMERA, MAX_ZOOM, MIN_ZOOM, type Camera } from "../camera";
-import { releaseMesh } from "../io";
-import { type MeshSummary } from "../mesh";
+import { MeshNative, type MeshSummary } from "mesh-native";
 import { DEFAULT_FLAGS, type ViewFlags } from "../render";
 import { randomObjectColor, type SceneObject } from "../scene";
 
@@ -148,5 +147,5 @@ export class DocumentState {
 }
 
 function release(object: SceneObject) {
-  releaseMesh(object.mesh);
+  MeshNative.dropMesh(object.id);
 }
