@@ -1,8 +1,6 @@
 //! mesh-native: native file IO and mesh parsing for the Mesh Viewer app.
 //!
-//! TSX reaches it through [`MeshNative`]; every buffer crosses as raw
-//! little-endian bytes (`Vec<u8>` ↔ `Uint8Array`), which TSX wraps in a
-//! `Float32Array` / `Uint32Array` view. Parsing runs off the engine thread.
+//! Geometry stays native. TSX receives counts and bounds for each store key.
 
 use std::collections::BTreeMap;
 
@@ -16,38 +14,41 @@ mod store;
 
 pub use mesh::MeshData;
 
-/// The parsed mesh as raw little-endian byte buffers: an empty or absent
-/// buffer means the format carries none.
-pub type Payload = BTreeMap<String, Option<Vec<u8>>>;
-
-fn payload_of(mesh: &MeshData) -> Payload {
-    let mut map: Payload = BTreeMap::new();
-    map.insert(
-        "positions".into(),
-        Some(mesh::f32_le_bytes(&mesh.positions)),
+fn register_mesh(id: &str, mesh: MeshData) -> Result<BTreeMap<String, f64>, String> {
+    if mesh.vertex_count() == 0 {
+        return Err("No geometry found".into());
+    }
+    let mut min = [f64::INFINITY; 3];
+    let mut max = [f64::NEG_INFINITY; 3];
+    for point in mesh.positions.as_chunks::<3>().0 {
+        for k in 0..3 {
+            let v = f64::from(point[k]);
+            if !v.is_finite() {
+                return Err("Non-finite vertex coordinate".into());
+            }
+            min[k] = min[k].min(v);
+            max[k] = max[k].max(v);
+        }
+    }
+    let colors = mesh.colors.as_deref().unwrap_or_default();
+    let summary = BTreeMap::from([
+        ("vertexCount".into(), mesh.vertex_count() as f64),
+        ("triangleCount".into(), mesh.triangle_count() as f64),
+        ("hasColors".into(), f64::from(!colors.is_empty())),
+        ("minX".into(), min[0]),
+        ("minY".into(), min[1]),
+        ("minZ".into(), min[2]),
+        ("maxX".into(), max[0]),
+        ("maxY".into(), max[1]),
+        ("maxZ".into(), max[2]),
+    ]);
+    store::put(
+        id,
+        &mesh::f32_le_bytes(&mesh.positions),
+        &mesh::f32_le_bytes(colors),
+        &mesh::u32_le_bytes(mesh.indices.as_deref().unwrap_or_default()),
     );
-    map.insert(
-        "normals".into(),
-        mesh.normals
-            .as_ref()
-            .filter(|n| !n.is_empty())
-            .map(|n| mesh::f32_le_bytes(n)),
-    );
-    map.insert(
-        "colors".into(),
-        mesh.colors
-            .as_ref()
-            .filter(|c| !c.is_empty())
-            .map(|c| mesh::f32_le_bytes(c)),
-    );
-    map.insert(
-        "indices".into(),
-        mesh.indices
-            .as_ref()
-            .filter(|i| !i.is_empty())
-            .map(|i| mesh::u32_le_bytes(i)),
-    );
-    map
+    Ok(summary)
 }
 
 #[native_module("mesh-native")]
@@ -108,105 +109,57 @@ impl MeshNative {
         Ok(info)
     }
 
-    /// Read a file from disk and parse it. The path is checked by the caller's
-    /// own grants; Rust reads with the app's process permissions, so there is
-    /// no size cap here (the TSX `fs/promises` readFile caps at 64 MiB).
-    ///
-    /// Resolves with the parsed mesh's buffers; rejects with the failure's message.
-    pub async fn load(path: String) -> Result<Payload, String> {
-        let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-        let target = path.clone();
-        let read = blocking(move || std::fs::read(&target)).await;
-        // `blocking` wraps the closure's Result in a JoinError envelope.
-        let bytes = read
-            .map_err(|e| e.to_string())?
-            .map_err(|e| format!("{path}: {e}"))?;
-        Self::parse_with(name, bytes).await
-    }
-
-    /// The axis-aligned bounds of a position buffer: centre, radius, size —
-    /// the same values the TypeScript `boundsOf` computes, at native speed
-    /// (a large mesh's bounds is a loop the interpreter pays per vertex for).
-    pub fn bounds(positions: Vec<u8>) -> Payload {
-        let pos = mesh::f32_from_bytes(&positions);
-        let mut min = [f32::INFINITY; 3];
-        let mut max = [f32::NEG_INFINITY; 3];
-        for chunk in pos.as_chunks::<3>().0 {
-            for k in 0..3 {
-                let v = chunk[k];
-                if v < min[k] {
-                    min[k] = v;
-                }
-                if v > max[k] {
-                    max[k] = v;
-                }
-            }
-        }
-        let center = [
-            (min[0] + max[0]) / 2.0,
-            (min[1] + max[1]) / 2.0,
-            (min[2] + max[2]) / 2.0,
-        ];
-        let mut radius_sq = 0f32;
-        for chunk in pos.as_chunks::<3>().0 {
-            let mut d = 0f32;
-            for k in 0..3 {
-                let e = chunk[k] - center[k];
-                d += e * e;
-            }
-            if d > radius_sq {
-                radius_sq = d;
-            }
-        }
-        let radius = radius_sq.sqrt();
-        let mut map: Payload = BTreeMap::new();
-        map.insert("center".into(), Some(mesh::f32_le_bytes(&center)));
-        map.insert(
-            "radius".into(),
-            Some(mesh::f32_le_bytes(&[if radius > 0.0 {
-                radius
-            } else {
-                1.0
-            }])),
-        );
-        map.insert(
-            "size".into(),
-            Some(mesh::f32_le_bytes(&[
-                max[0] - min[0],
-                max[1] - min[1],
-                max[2] - min[2],
-            ])),
-        );
-        map
-    }
-
-    /// Parse mesh bytes already in hand (the system file picker's).
-    ///
-    /// Resolves with the parsed mesh's buffers; rejects with the failure's message.
-    pub async fn parse(name: String, bytes: Vec<u8>) -> Result<Payload, String> {
-        Self::parse_with(name, bytes).await
-    }
-
-    /// Keep a parsed mesh for the GPU viewport under `id`, or drop it when its
-    /// object goes away: the renderer draws what the store holds, one buffer
-    /// set per object, built once — the mesh bytes never cross to JS per frame.
-    pub fn put_mesh(id: String, positions: Vec<u8>, colors: Vec<u8>, indices: Vec<u8>) {
-        store::put(&id, &positions, &colors, &indices);
+    /// Parse and register geometry on a worker. Only the summary crosses into JS.
+    pub async fn load(path: String, id: String) -> Result<BTreeMap<String, f64>, String> {
+        blocking(move || {
+            let bytes = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
+            let name = path.rsplit(['/', '\\']).next().unwrap_or(&path);
+            let mesh = parsers::parse(name, &bytes)?;
+            drop(bytes);
+            register_mesh(&id, mesh)
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
 
     /// Forget the mesh stored under `id` (its object was removed or closed).
     pub fn drop_mesh(id: String) {
         store::remove(&id);
     }
+}
 
-    async fn parse_with(name: String, bytes: Vec<u8>) -> Result<Payload, String> {
-        // Parsing is CPU work: run it off the engine thread. `blocking` wraps
-        // the closure's own Result in a JoinError envelope, so unwrap both layers.
-        let parsed = blocking(move || parsers::parse(&name, &bytes)).await;
-        match parsed {
-            Ok(Ok(mesh)) => Ok(payload_of(&mesh)),
-            Ok(Err(message)) => Err(message),
-            Err(e) => Err(e.to_string()),
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn summary_matches_stored_indexed_geometry() {
+        let id = "indexed-test";
+        let mesh = MeshData {
+            positions: vec![-2., 0., 1., 4., 0., 1., 4., 3., 1., -2., 3., 1.],
+            indices: Some(vec![0, 1, 2, 0, 2, 3]),
+            colors: Some(vec![0.5; 12]),
+            ..Default::default()
+        };
+        let summary = register_mesh(id, mesh.clone()).unwrap();
+        assert_eq!(summary["vertexCount"], 4.);
+        assert_eq!(summary["triangleCount"], 2.);
+        assert_eq!(summary["hasColors"], 1.);
+        assert_eq!(summary["minX"], -2.);
+        assert_eq!(summary["maxY"], 3.);
+        assert_eq!(summary["minZ"], summary["maxZ"]);
+        let stored = store::get(id).unwrap();
+        assert_eq!(stored.positions, mesh.positions);
+        assert_eq!(stored.colors, mesh.colors.unwrap());
+        assert_eq!(stored.indices, mesh.indices.unwrap());
+        MeshNative::drop_mesh(id.into());
+        assert!(store::get(id).is_none());
+    }
+
+    #[test]
+    fn invalid_load_does_not_register_geometry() {
+        let id = "empty-test";
+        assert!(register_mesh(id, MeshData::default()).is_err());
+        assert!(store::get(id).is_none());
     }
 }

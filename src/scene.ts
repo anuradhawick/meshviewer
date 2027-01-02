@@ -2,7 +2,7 @@
 // each with its own colour. Objects are plain data — no signals, no identity
 // beyond the id — so the renderer can sort and shade them as one scene.
 
-import { type Mesh } from "./mesh";
+import { type MeshSummary } from "./mesh";
 
 export interface SceneObject {
   id: number;
@@ -10,7 +10,7 @@ export interface SceneObject {
   /** The object's colour as `#rrggbb`; the renderer shades it by brightness. */
   color: string;
   visible: boolean;
-  mesh: Mesh;
+  mesh: MeshSummary;
   /** The source file's path. */
   path: string;
 }

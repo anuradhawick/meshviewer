@@ -11,9 +11,7 @@ import copyIcon from "../icons/copy.svg";
 import folderIcon from "../icons/folder_open.svg";
 import infoIcon from "../icons/info.svg";
 import resizeIcon from "../icons/resize.svg";
-import { objectBounds } from "../render";
 import { palette } from "../palette";
-import { triCount, vertexCount } from "../mesh";
 import type { SceneObject } from "../scene";
 import { IconButton } from "./IconButton";
 
@@ -24,7 +22,7 @@ function fileSize(bytes: number): string {
 }
 
 function dimensions(obj: SceneObject) {
-  const size = objectBounds(obj.mesh.positions).size;
+  const size = obj.mesh.max.map((v, i) => v - obj.mesh.min[i]);
   const unit = /\.3mf$/i.test(obj.path) ? "mm" : "model units";
   return size.map((n) => Number(n.toPrecision(6))).join(" × ") + " " + unit;
 }
@@ -175,8 +173,8 @@ export function ObjectInfo(props: { obj: () => SceneObject }) {
               <View class="flex-col gap-2 px-3 pb-3">
                 <DescriptionList size="xs">
                   <Detail label="File name" value={obj().name} />
-                  <Detail label="Triangles" value={triCount(obj().mesh).toLocaleString()} />
-                  <Detail label="Vertices" value={vertexCount(obj().mesh).toLocaleString()} />
+                  <Detail label="Triangles" value={obj().mesh.triangleCount.toLocaleString()} />
+                  <Detail label="Vertices" value={obj().mesh.vertexCount.toLocaleString()} />
                   <Detail label="X × Y × Z" value={dimensions(obj())} />
                 </DescriptionList>
                 <If

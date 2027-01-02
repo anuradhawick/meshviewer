@@ -1,33 +1,25 @@
 import { randomUUID } from "crypto";
 import { signal } from "nsh";
-import { MeshNative } from "mesh-native";
 import { DEFAULT_CAMERA, MAX_ZOOM, MIN_ZOOM, type Camera } from "../camera";
-import { bytesOf } from "../io";
-import { type Mesh } from "../mesh";
+import { releaseMesh } from "../io";
+import { type MeshSummary } from "../mesh";
 import { DEFAULT_FLAGS, type ViewFlags } from "../render";
-import { newSceneObjectId, randomObjectColor, type SceneObject } from "../scene";
+import { randomObjectColor, type SceneObject } from "../scene";
 
 export interface MeshSource {
-  mesh: Mesh;
+  mesh: MeshSummary;
   path: string;
 }
 
 function sceneObject({ mesh, path }: MeshSource, previous?: SceneObject): SceneObject {
-  const object = {
-    id: newSceneObjectId(),
+  return {
+    id: mesh.id,
     name: mesh.name,
     color: previous?.color ?? randomObjectColor(),
     visible: previous?.visible ?? true,
     mesh,
     path,
   };
-  MeshNative.putMesh(
-    String(object.id),
-    bytesOf(mesh.positions),
-    bytesOf(mesh.colors),
-    bytesOf(mesh.indices),
-  );
-  return object;
 }
 
 export class DocumentState {
@@ -114,13 +106,7 @@ export class DocumentState {
 
   add(sources: MeshSource[]) {
     if (this.disposed || !sources.length) return;
-    const added: SceneObject[] = [];
-    try {
-      for (const source of sources) added.push(sceneObject(source));
-    } catch (error) {
-      added.forEach(release);
-      throw error;
-    }
+    const added = sources.map((source) => sceneObject(source));
     this.#objects.update((list) => [...list, ...added]);
   }
 
@@ -136,7 +122,7 @@ export class DocumentState {
     );
   }
 
-  replaceMesh(id: number, mesh: Mesh) {
+  replaceMesh(id: number, mesh: MeshSummary) {
     const previous = this.objects.find((obj) => obj.id === id);
     if (this.disposed || !previous) return false;
     // A new store key invalidates the GPU buffer. Keep edits made during the read.
@@ -162,5 +148,5 @@ export class DocumentState {
 }
 
 function release(object: SceneObject) {
-  MeshNative.dropMesh(String(object.id));
+  releaseMesh(object.mesh);
 }

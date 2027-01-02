@@ -2,7 +2,6 @@
 // scene toggles) and its object list, each object a row with its own colour.
 
 import { Scroll, Text, View } from "nsh";
-import { triCount, vertexCount } from "../mesh";
 import { type ColourMode, type DisplayMode, type Lighting } from "../render";
 import type { DocumentState } from "../state/document";
 import { ObjectRow } from "./ObjectRow";
@@ -18,11 +17,11 @@ export function Sidebar(props: { doc: () => DocumentState }) {
       <Text class="text-sm font-semibold text-foreground">{doc().name}</Text>
       <Text class="text-xs text-muted-foreground">
         {doc()
-          .objects.reduce((s, o) => s + vertexCount(o.mesh), 0)
+          .objects.reduce((s, o) => s + o.mesh.vertexCount, 0)
           .toLocaleString()}{" "}
         vertices ·{" "}
         {doc()
-          .objects.reduce((s, o) => s + triCount(o.mesh), 0)
+          .objects.reduce((s, o) => s + o.mesh.triangleCount, 0)
           .toLocaleString()}{" "}
         triangles
       </Text>
@@ -38,7 +37,7 @@ export function Sidebar(props: { doc: () => DocumentState }) {
       <Section title="Colouring" />
       <Segmented<ColourMode>
         options={
-          doc().objects.some((o) => o.mesh.colors)
+          doc().objects.some((o) => o.mesh.hasColors)
             ? ["solid", "normal", "vertex"]
             : ["solid", "normal"]
         }

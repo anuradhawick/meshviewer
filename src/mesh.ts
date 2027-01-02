@@ -1,25 +1,20 @@
-// Mesh data returned by the native parsers.
+export type V3 = [number, number, number];
 
-export interface Mesh {
+export interface Bounds {
+  center: V3;
+  radius: number;
+  size: V3;
+}
+
+/** Summary of one native store entry. Geometry stays in Rust. */
+export interface MeshSummary {
+  id: number;
   name: string;
-  /** Vertex positions, xyz triples. */
-  positions: Float32Array;
-  /** Per-vertex unit normals, xyz triples (absent when the format has none). */
-  normals?: Float32Array;
-  /** Per-vertex colours, rgb triples in 0..1 (absent when the format has none). */
-  colors?: Float32Array;
-  /** Triangle vertex indices; absent means the positions are a triangle soup. */
-  indices?: Uint32Array;
-}
-
-/** Triangle count of a mesh: indexed faces, or positions as a triangle soup. */
-export function triCount(mesh: Mesh): number {
-  return mesh.indices ? mesh.indices.length / 3 : mesh.positions.length / 9;
-}
-
-/** Vertex count of a mesh. */
-export function vertexCount(mesh: Mesh): number {
-  return mesh.positions.length / 3;
+  vertexCount: number;
+  triangleCount: number;
+  hasColors: boolean;
+  min: V3;
+  max: V3;
 }
 
 export const MESH_EXTENSIONS = ["obj", "stl", "ply", "glb", "gltf", "off", "3mf", "step", "stp"];

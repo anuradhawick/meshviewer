@@ -1,8 +1,6 @@
 // Scene framing and the small Canvas orientation gizmo. Meshes render in gpu.rs.
 import type { CanvasRenderingContext2D } from "nsh";
-import { MeshNative } from "mesh-native";
-import { type Bounds, type V3, boundsOf } from "./geometry";
-import { bytesOf, f32View } from "./io";
+import type { Bounds, V3 } from "./mesh";
 import { type SceneObject } from "./scene";
 import { type Camera, rotationMatrix } from "./camera";
 
@@ -39,61 +37,18 @@ export interface Palette {
   text: string;
 }
 
-let nativeBoundsBroken = false;
-const boundsCache = new WeakMap<Float32Array, Bounds>();
-/** One object's bounds: native when the extension is there (a large mesh's
- * bounds is a per-vertex loop the interpreter must not pay), the JS loop
- * otherwise. */
-export function objectBounds(pos: Float32Array): Bounds {
-  const hit = boundsCache.get(pos);
-  if (hit) return hit;
-  if (!nativeBoundsBroken && pos.length > 0) {
-    try {
-      const p = MeshNative.bounds(bytesOf(pos)) as unknown as Record<string, Uint8Array | null>;
-      const center = f32View(p["center"]);
-      const size = f32View(p["size"]);
-      const radius = f32View(p["radius"]);
-      if (
-        center &&
-        size &&
-        radius &&
-        center.length === 3 &&
-        size.length === 3 &&
-        radius.length === 1
-      ) {
-        const b: Bounds = {
-          center: [center[0], center[1], center[2]],
-          radius: radius[0],
-          size: [size[0], size[1], size[2]],
-        };
-        boundsCache.set(pos, b);
-        return b;
-      }
-    } catch {
-      nativeBoundsBroken = true; // one failure is enough: fall back for good
-    }
-  }
-  const b = boundsOf(pos);
-  boundsCache.set(pos, b);
-  return b;
-}
-
 /**
  * Union bounds of every object in the scene: objects keep their model-space
  * positions and scales as loaded, and the view fits the whole union.
  */
 function sceneBounds(objects: readonly SceneObject[]): Bounds {
-  const bs: Bounds[] = [];
-  for (const o of objects) {
-    if (o.mesh.positions.length > 0) bs.push(objectBounds(o.mesh.positions));
-  }
-  if (bs.length === 0) return { center: [0, 0, 0], radius: 1, size: [0, 0, 0] };
+  if (!objects.length) return { center: [0, 0, 0], radius: 1, size: [0, 0, 0] };
   const min: V3 = [Infinity, Infinity, Infinity];
   const max: V3 = [-Infinity, -Infinity, -Infinity];
-  for (const b of bs) {
+  for (const { mesh } of objects) {
     for (let k = 0; k < 3; k++) {
-      if (b.center[k] - b.size[k] / 2 < min[k]) min[k] = b.center[k] - b.size[k] / 2;
-      if (b.center[k] + b.size[k] / 2 > max[k]) max[k] = b.center[k] + b.size[k] / 2;
+      min[k] = Math.min(min[k], mesh.min[k]);
+      max[k] = Math.max(max[k], mesh.max[k]);
     }
   }
   const center: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];

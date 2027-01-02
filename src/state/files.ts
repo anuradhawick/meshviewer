@@ -1,8 +1,7 @@
 import { basename, isAbsolute, normalize } from "path";
 import { fileURLToPath } from "url";
 import { MeshNative } from "mesh-native";
-import { loadMeshAt } from "../io";
-import { triCount } from "../mesh";
+import { loadMeshAt, releaseMesh } from "../io";
 import type { MeshSource, DocumentState } from "./document";
 import type { AppState } from "./app";
 import type { WindowState } from "./window";
@@ -71,7 +70,9 @@ export class FileActions {
           if (doc.disposed) return;
           if (!doc.objects.some((obj) => obj.id === id)) continue;
           try {
-            if (doc.replaceMesh(id, await loadMeshAt(path))) count++;
+            const mesh = await loadMeshAt(path);
+            if (doc.replaceMesh(id, mesh)) count++;
+            else releaseMesh(mesh);
           } catch (error) {
             failures.push(basename(path));
             console.warn("Cannot reload", path, error);
@@ -115,7 +116,7 @@ export class FileActions {
     } else {
       owner.create(sources);
     }
-    const triangles = sources.reduce((sum, s) => sum + triCount(s.mesh), 0);
+    const triangles = sources.reduce((sum, s) => sum + s.mesh.triangleCount, 0);
     owner.status.show(
       `Added ${sources.length} mesh${sources.length === 1 ? "" : "es"} to the view — ${triangles.toLocaleString()} triangles more`,
     );
@@ -130,12 +131,13 @@ export class FileActions {
       const sources: MeshSource[] = [];
       let failure = "";
       for (const input of paths) {
-        if (target?.disposed || (!target && this.#win.disposed)) return;
+        if (target?.disposed || (!target && this.#win.disposed)) break;
         const path = normalize(input);
         try {
           const source = { path, mesh: await loadMeshAt(path) };
           if (target !== undefined) sources.push(source);
-          else if (!this.#win.disposed) {
+          else if (this.#win.disposed) releaseMesh(source.mesh);
+          else {
             this.#openOne(source);
             this.#win.status.clear();
             void this.#app.preferences.remember(path, this.#win.status.show);
@@ -146,7 +148,10 @@ export class FileActions {
       }
 
       const owner = this.#destination(target);
-      if (!owner) return;
+      if (!owner) {
+        for (const { mesh } of sources) releaseMesh(mesh);
+        return;
+      }
       if (target !== undefined && sources.length) {
         try {
           this.#addBatch(owner, target, sources);

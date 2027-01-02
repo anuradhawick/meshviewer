@@ -36,8 +36,8 @@ nsh package --target linux [--format deb|rpm|appimage|flatpak]
   `DocumentState` in `document.ts` owns stable UUIDs, scene objects, camera, display flags and native mesh lifetimes. Move a document
   with detach/attach, never close it during transfer. Pending additions follow the document. Closing a window
   disposes its remaining documents and timers. Only theme and the last 50 STL paths persist (`preferences.ts`).
-- **Models**: `src/mesh.ts` (mesh + counts), `src/scene.ts` (scene objects: id/name/colour/mesh, distinct random
-  colours by default), `src/geometry.ts`, `src/camera.ts`, `src/io.ts`.
+- **Models**: `src/mesh.ts` (MeshSummary, bounds and vector types), `src/scene.ts` (scene objects: id/name/colour/mesh, distinct random
+  colours by default), `src/camera.ts`, `src/io.ts`.
 - **Rendering**: `ext/mesh-native/src/gpu.rs` is the wgpu renderer — perspective, depth testing, shading, wireframe,
   axes, XY plane. Mesh buffers upload once per object; orbit/pan/zoom/display changes update uniforms. Wireframe edges
   are generated in the fragment shader (no CPU projection/sorting); indexed meshes are expanded to triangle vertices

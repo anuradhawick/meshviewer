@@ -104,22 +104,13 @@ pub fn fan(corners: &[u32]) -> Vec<u32> {
     out
 }
 
-/// Little-endian bytes of a slice of f32 / u32, for crossing into TSX as Uint8Array.
+/// Little-endian bytes of a slice of f32 / u32, for the native mesh store.
 pub fn f32_le_bytes(v: &[f32]) -> Vec<u8> {
     let mut out = Vec::with_capacity(v.len() * 4);
     for x in v {
         out.extend_from_slice(&x.to_le_bytes());
     }
     out
-}
-
-/// Little-endian bytes back as a slice of f32 (the reverse of [`f32_le_bytes`]).
-pub fn f32_from_bytes(b: &[u8]) -> Vec<f32> {
-    b.as_chunks::<4>()
-        .0
-        .iter()
-        .map(|&c| f32::from_le_bytes(c))
-        .collect()
 }
 
 pub fn u32_le_bytes(v: &[u32]) -> Vec<u8> {
