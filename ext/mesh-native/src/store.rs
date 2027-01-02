@@ -3,7 +3,7 @@
 //! Native loading registers each object once. TSX drops the key on removal.
 //! The renderer borrows the geometry through an Arc when building GPU buffers.
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// One stored mesh: positions and per-vertex colours as f32 triples, triangle
@@ -15,8 +15,8 @@ pub struct StoredMesh {
     pub indices: Vec<u32>,
 }
 
-fn store() -> &'static Mutex<BTreeMap<String, Arc<StoredMesh>>> {
-    static STORE: OnceLock<Mutex<BTreeMap<String, Arc<StoredMesh>>>> = OnceLock::new();
+fn store() -> &'static Mutex<HashMap<String, Arc<StoredMesh>>> {
+    static STORE: OnceLock<Mutex<HashMap<String, Arc<StoredMesh>>>> = OnceLock::new();
     STORE.get_or_init(Default::default)
 }
 
