@@ -25,10 +25,10 @@ export function ShortcutHelp() {
         <IconButton icon={infoIcon} label="Keyboard shortcuts" testID="keyboard-shortcuts" />
       }
     >
-      <View class="flex-col p-3 gap-3" style={{ width: 298 }}>
+      <View class="flex-col gap-3 w-full">
         <Text class="text-sm font-semibold text-foreground">Keyboard shortcuts</Text>
         <Scroll style={{ maxHeight: Math.min(430, windowSize().height - 130) }}>
-          <View class="flex-col gap-2 pr-2">
+          <View class="flex-col gap-2">
             <Each of={Object.entries(commands)} key={([key]) => key}>
               {(entry) => <Shortcut action={entry()[1]} keys={keymap.label(entry()[0])} />}
             </Each>
