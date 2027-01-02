@@ -6,15 +6,6 @@ export interface Bounds {
   size: V3;
 }
 
-/** Summary of one native store entry. Geometry stays in Rust. */
-export interface MeshSummary {
-  id: number;
-  name: string;
-  vertexCount: number;
-  triangleCount: number;
-  hasColors: boolean;
-  min: V3;
-  max: V3;
-}
+export type { MeshSummary } from "mesh-native";
 
 export const MESH_EXTENSIONS = ["obj", "stl", "ply", "glb", "gltf", "off", "3mf", "step", "stp"];

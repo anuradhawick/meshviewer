@@ -110,19 +110,19 @@ export class DocumentState {
     this.#objects.update((list) => [...list, ...added]);
   }
 
-  setColor(id: number, color: string) {
+  setColor(id: string, color: string) {
     if (this.disposed) return;
     this.#objects.update((list) => list.map((obj) => (obj.id === id ? { ...obj, color } : obj)));
   }
 
-  toggleVisibility(id: number) {
+  toggleVisibility(id: string) {
     if (this.disposed) return;
     this.#objects.update((list) =>
       list.map((obj) => (obj.id === id ? { ...obj, visible: !obj.visible } : obj)),
     );
   }
 
-  replaceMesh(id: number, mesh: MeshSummary) {
+  replaceMesh(id: string, mesh: MeshSummary) {
     const previous = this.objects.find((obj) => obj.id === id);
     if (this.disposed || !previous) return false;
     // A new store key invalidates the GPU buffer. Keep edits made during the read.
@@ -132,7 +132,7 @@ export class DocumentState {
     return true;
   }
 
-  remove(id: number) {
+  remove(id: string) {
     const object = this.objects.find((obj) => obj.id === id);
     if (!object) return;
     release(object);

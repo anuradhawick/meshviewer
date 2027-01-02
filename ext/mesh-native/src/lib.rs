@@ -14,7 +14,19 @@ mod store;
 
 pub use mesh::MeshData;
 
-fn register_mesh(id: &str, mesh: MeshData) -> Result<BTreeMap<String, f64>, String> {
+/// Metadata for one native store entry. Geometry stays in Rust.
+#[derive(JsObject)]
+pub struct MeshSummary {
+    pub id: String,
+    pub name: String,
+    pub vertex_count: usize,
+    pub triangle_count: usize,
+    pub has_colors: bool,
+    pub min: Vec<f64>,
+    pub max: Vec<f64>,
+}
+
+fn register_mesh(id: String, name: String, mesh: MeshData) -> Result<MeshSummary, String> {
     if mesh.vertex_count() == 0 {
         return Err("No geometry found".into());
     }
@@ -31,19 +43,17 @@ fn register_mesh(id: &str, mesh: MeshData) -> Result<BTreeMap<String, f64>, Stri
         }
     }
     let colors = mesh.colors.as_deref().unwrap_or_default();
-    let summary = BTreeMap::from([
-        ("vertexCount".into(), mesh.vertex_count() as f64),
-        ("triangleCount".into(), mesh.triangle_count() as f64),
-        ("hasColors".into(), f64::from(!colors.is_empty())),
-        ("minX".into(), min[0]),
-        ("minY".into(), min[1]),
-        ("minZ".into(), min[2]),
-        ("maxX".into(), max[0]),
-        ("maxY".into(), max[1]),
-        ("maxZ".into(), max[2]),
-    ]);
-    store::put(
+    let summary = MeshSummary {
         id,
+        name,
+        vertex_count: mesh.vertex_count(),
+        triangle_count: mesh.triangle_count(),
+        has_colors: !colors.is_empty(),
+        min: min.into(),
+        max: max.into(),
+    };
+    store::put(
+        &summary.id,
         &mesh::f32_le_bytes(&mesh.positions),
         &mesh::f32_le_bytes(colors),
         &mesh::u32_le_bytes(mesh.indices.as_deref().unwrap_or_default()),
@@ -110,13 +120,16 @@ impl MeshNative {
     }
 
     /// Parse and register geometry on a worker. Only the summary crosses into JS.
-    pub async fn load(path: String, id: String) -> Result<BTreeMap<String, f64>, String> {
+    pub async fn load(path: String, id: String) -> Result<MeshSummary, String> {
         blocking(move || {
             let bytes = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
-            let name = path.rsplit(['/', '\\']).next().unwrap_or(&path);
+            let name = std::path::Path::new(&path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or(&path);
             let mesh = parsers::parse(name, &bytes)?;
             drop(bytes);
-            register_mesh(&id, mesh)
+            register_mesh(id, name.into(), mesh)
         })
         .await
         .map_err(|e| e.to_string())?
@@ -141,13 +154,14 @@ mod tests {
             colors: Some(vec![0.5; 12]),
             ..Default::default()
         };
-        let summary = register_mesh(id, mesh.clone()).unwrap();
-        assert_eq!(summary["vertexCount"], 4.);
-        assert_eq!(summary["triangleCount"], 2.);
-        assert_eq!(summary["hasColors"], 1.);
-        assert_eq!(summary["minX"], -2.);
-        assert_eq!(summary["maxY"], 3.);
-        assert_eq!(summary["minZ"], summary["maxZ"]);
+        let summary = register_mesh(id.into(), "quad.obj".into(), mesh.clone()).unwrap();
+        assert_eq!(summary.id, id);
+        assert_eq!(summary.name, "quad.obj");
+        assert_eq!(summary.vertex_count, 4);
+        assert_eq!(summary.triangle_count, 2);
+        assert!(summary.has_colors);
+        assert_eq!(summary.min, [-2., 0., 1.]);
+        assert_eq!(summary.max, [4., 3., 1.]);
         let stored = store::get(id).unwrap();
         assert_eq!(stored.positions, mesh.positions);
         assert_eq!(stored.colors, mesh.colors.unwrap());
@@ -159,7 +173,7 @@ mod tests {
     #[test]
     fn invalid_load_does_not_register_geometry() {
         let id = "empty-test";
-        assert!(register_mesh(id, MeshData::default()).is_err());
+        assert!(register_mesh(id.into(), "empty.obj".into(), MeshData::default()).is_err());
         assert!(store::get(id).is_none());
     }
 }

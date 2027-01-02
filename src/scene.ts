@@ -5,7 +5,7 @@
 import { type MeshSummary } from "./mesh";
 
 export interface SceneObject {
-  id: number;
+  id: string;
   name: string;
   /** The object's colour as `#rrggbb`; the renderer shades it by brightness. */
   color: string;
@@ -15,13 +15,7 @@ export interface SceneObject {
   path: string;
 }
 
-let nextObjectId = 1;
 let colorSeq = 0;
-
-/** A fresh object id (the sidebar and the renderer key objects by it). */
-export function newSceneObjectId(): number {
-  return nextObjectId++;
-}
 
 /**
  * A distinct-by-default colour: hues walk the golden angle apart (137.5°, the

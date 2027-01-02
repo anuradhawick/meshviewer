@@ -104,7 +104,7 @@ export function Viewport(props: { doc: () => DocumentState; onReload: () => void
     >
       <GpuScene
         meshes={doc().objects.map((o) => ({
-          id: String(o.id),
+          id: o.id,
           color: o.color,
           visible: o.visible,
         }))}
