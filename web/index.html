@@ -291,6 +291,17 @@
       .shots figure.wide {
         grid-column: 1 / -1;
       }
+      .shots .light {
+        display: none;
+      }
+      @media (prefers-color-scheme: light) {
+        .shots .dark {
+          display: none;
+        }
+        .shots .light {
+          display: block;
+        }
+      }
       .shots img {
         display: block;
         width: 100%;
@@ -561,9 +572,16 @@
           </p>
           <div class="shots">
             <figure>
-              <a href="./screenshots/trefoil.png">
+              <a class="dark" href="./screenshots/trefoil.png">
                 <img
                   src="./screenshots/trefoil.png"
+                  alt="A blue trefoil knot with triangular wireframe edges over solid faces at 130% zoom"
+                  width="1440" height="900" loading="lazy"
+                />
+              </a>
+              <a class="light" href="./screenshots/trefoil-light.png">
+                <img
+                  src="./screenshots/trefoil-light.png"
                   alt="A blue trefoil knot with triangular wireframe edges over solid faces at 130% zoom"
                   width="1440" height="900" loading="lazy"
                 />
@@ -574,9 +592,16 @@
               </figcaption>
             </figure>
             <figure>
-              <a href="./screenshots/spiral-vase.png">
+              <a class="dark" href="./screenshots/spiral-vase.png">
                 <img
                   src="./screenshots/spiral-vase.png"
+                  alt="A fluted orange vase with Lambert lighting at 115% zoom"
+                  width="1440" height="900" loading="lazy"
+                />
+              </a>
+              <a class="light" href="./screenshots/spiral-vase-light.png">
+                <img
+                  src="./screenshots/spiral-vase-light.png"
                   alt="A fluted orange vase with Lambert lighting at 115% zoom"
                   width="1440" height="900" loading="lazy"
                 />
@@ -587,9 +612,16 @@
               </figcaption>
             </figure>
             <figure class="wide">
-              <a href="./screenshots/gears.png">
+              <a class="dark" href="./screenshots/gears.png">
                 <img
                   src="./screenshots/gears.png"
+                  alt="Three interlocking gears in green, blue and orange with separate colour controls in the sidebar"
+                  width="1440" height="900" loading="lazy"
+                />
+              </a>
+              <a class="light" href="./screenshots/gears-light.png">
+                <img
+                  src="./screenshots/gears-light.png"
                   alt="Three interlocking gears in green, blue and orange with separate colour controls in the sidebar"
                   width="1440" height="900" loading="lazy"
                 />
