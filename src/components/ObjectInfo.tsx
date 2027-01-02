@@ -1,5 +1,12 @@
 import { MeshNative } from "mesh-native";
 import { Clipboard, Image, Overlay, Scroll, signal, Text, View, type ViewRef } from "nsh";
+import {
+  DescriptionDetails,
+  DescriptionItem,
+  DescriptionList,
+  DescriptionTerm,
+  ThemeScope,
+} from "nsh-ui";
 import copyIcon from "../icons/copy.svg";
 import folderIcon from "../icons/folder_open.svg";
 import infoIcon from "../icons/info.svg";
@@ -28,10 +35,16 @@ function timestamp(ms: number | undefined): string {
 
 function Detail(props: { label: string; value: string }) {
   return (
-    <View class="flex-row items-center gap-2">
-      <Text class="text-xs text-muted-foreground">{props.label}</Text>
-      <Text class="flex-1 text-right text-xs text-foreground">{props.value}</Text>
-    </View>
+    <ThemeScope
+      tokens={{
+        "description-list-term-width": "80px",
+      }}
+    >
+      <DescriptionItem>
+        <DescriptionTerm>{props.label}</DescriptionTerm>
+        <DescriptionDetails>{props.value}</DescriptionDetails>
+      </DescriptionItem>
+    </ThemeScope>
   );
 }
 
@@ -56,7 +69,7 @@ export function ObjectInfo(props: { obj: () => SceneObject }) {
   }
 
   const file = signal<Record<string, number> | null | undefined>(undefined);
-  const size = signal({ width: 256, height: 256 });
+  const size = signal({ width: 300, height: 256 });
   let request = 0;
   const dragging = signal(false);
   let trigger: ViewRef;
@@ -89,8 +102,8 @@ export function ObjectInfo(props: { obj: () => SceneObject }) {
 
   function resize(x: number, y: number) {
     if (!dragging()) return;
-    const width = Math.max(200, Math.min(limit.width, Math.round(start.width + press.x - x)));
-    const height = Math.max(160, Math.min(limit.height, Math.round(start.height + press.y - y)));
+    const width = Math.max(300, Math.min(limit.width, Math.round(start.width + press.x - x)));
+    const height = Math.max(256, Math.min(limit.height, Math.round(start.height + press.y - y)));
     if (width !== size().width || height !== size().height) size.set({ width, height });
   }
 
@@ -160,10 +173,12 @@ export function ObjectInfo(props: { obj: () => SceneObject }) {
             </View>
             <Scroll class="flex-1" style={{ minHeight: 0 }}>
               <View class="flex-col gap-2 px-3 pb-3">
-                <Detail label="File name" value={obj().name} />
-                <Detail label="Triangles" value={triCount(obj().mesh).toLocaleString()} />
-                <Detail label="Vertices" value={vertexCount(obj().mesh).toLocaleString()} />
-                <Detail label="X × Y × Z" value={dimensions(obj())} />
+                <DescriptionList size="xs">
+                  <Detail label="File name" value={obj().name} />
+                  <Detail label="Triangles" value={triCount(obj().mesh).toLocaleString()} />
+                  <Detail label="Vertices" value={vertexCount(obj().mesh).toLocaleString()} />
+                  <Detail label="X × Y × Z" value={dimensions(obj())} />
+                </DescriptionList>
                 <If
                   when={file()}
                   else={
@@ -173,19 +188,16 @@ export function ObjectInfo(props: { obj: () => SceneObject }) {
                   }
                 >
                   {(stats) => (
-                    <View class="flex-col gap-2">
+                    <DescriptionList size="xs">
                       <Detail label="File size" value={fileSize(stats().size)} />
                       <Detail label="Created" value={timestamp(stats().created)} />
                       <Detail label="Modified" value={timestamp(stats().modified)} />
-                    </View>
+                    </DescriptionList>
                   )}
                 </If>
-                <View class="flex-col gap-1">
-                  <Text class="text-xs text-muted-foreground">File path</Text>
-                  <Text class="w-full text-xs text-foreground" style={{ numberOfLines: 0 }}>
-                    {obj().path}
-                  </Text>
-                </View>
+                <DescriptionList size="xs">
+                  <Detail label="File path" value={obj().path} />
+                </DescriptionList>
               </View>
             </Scroll>
             <View class="flex-row items-center gap-1 border-t border-border px-2 py-1">

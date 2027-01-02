@@ -43,9 +43,12 @@ nsh package --target linux [--format deb|rpm|appimage|flatpak]
   are generated in the fragment shader (no CPU projection/sorting); indexed meshes are expanded to triangle vertices
   once on upload (24 GPU bytes per triangle corner). `src/render.ts` draws only the orientation cube on Canvas.
   A GPU adapter is required at runtime.
-- **UI**: `src/components/` (drop zones, tab bar, viewport, sidebar, controls); `src/palette.ts` owns theme colours
-  and shared control looks; design tokens live in `theme.json` (`cssVars` for theme/light/dark) and reach the UI via
-  Tailwind-style class strings resolved natively.
+- **UI**: `src/components/` (drop zones, tab bar, viewport, sidebar, controls); the generic controls (icon buttons,
+  segmented choices, switch rows, menus, empty state, shortcut help, object details) are thin compositions over
+  **nsh-ui** (NSH's official component library, pinned in `nsh.lock`, needs NSH 0.12); `src/palette.ts` owns theme
+  colours and the few looks still drawn by hand (tab strip, drop zones, colour picker, context menu); design tokens
+  live in `theme.json` (`cssVars` for theme/light/dark) and reach the UI via Tailwind-style class strings resolved
+  natively; nsh-ui components take their looks from the same tokens.
 - **Opening files from outside** (double-click, Open With, CLI args): `Application.on("openFiles")` is subscribed in
   `App.tsx`; nsh delivers the launch arguments and system-opened files there as absolute paths.
   On Linux, declaring `fileTypes` makes the runtime build the GTK app with `HANDLES_OPEN`, and GApplication then runs

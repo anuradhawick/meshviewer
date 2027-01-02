@@ -7,6 +7,8 @@
       "radius-control": "7px",
       "brand-fill": "#b4e04a",
       "on-brand": "#13160c",
+      "toggle-pressed": "var(--primary)",
+      "toggle-pressed-foreground": "var(--primary-foreground)",
       "scrim": "rgba(0,0,0,0.45)",
       "window-close": "#ff5f57",
       "window-minimize": "#febc2e",

@@ -19,7 +19,7 @@ export interface ShellProps {
 
 export function Shell(props: ShellProps) {
   const win = props.win;
-  const sidebarWidth = signal(256);
+  const sidebarWidth = signal(288);
   const collapsed = signal(false);
   const label = () => (collapsed() ? "Show sidebar" : "Hide sidebar");
   const tip = tooltipLook();
@@ -67,7 +67,7 @@ export function Shell(props: ShellProps) {
           fixed
           visible={!!win.active && !collapsed()}
           size={sidebarWidth()}
-          minSize={224}
+          minSize={288}
           onResize={({ size }) => sidebarWidth.set(size)}
         >
           <If when={win.active}>{(doc) => <Sidebar doc={doc} />}</If>

@@ -1,5 +1,5 @@
 import { keymap, Scroll, signal, Text, View, windowSize } from "nsh";
-import { Popover } from "nsh/base";
+import { Kbd, Popover } from "nsh-ui";
 import infoIcon from "../icons/info.svg";
 import { commands } from "../shortcuts";
 import { IconButton } from "./IconButton";
@@ -8,9 +8,7 @@ function Shortcut(props: { action: string; keys: string }) {
   return (
     <View class="flex-row items-center justify-between">
       <Text class="text-sm text-foreground">{props.action}</Text>
-      <Text class="rounded bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
-        {props.keys}
-      </Text>
+      <Kbd>{props.keys}</Kbd>
     </View>
   );
 }
@@ -23,15 +21,8 @@ export function ShortcutHelp() {
       onOpenChange={(event) => open.set(event.open)}
       placement="left"
       align="end"
-      offset={8}
-      popupClass="rounded-(--radius) bg-popover border border-border shadow-lg"
       trigger={
-        <IconButton
-          icon={infoIcon}
-          label="Keyboard shortcuts"
-          testID="keyboard-shortcuts"
-          onPress={() => open.set(!open())}
-        />
+        <IconButton icon={infoIcon} label="Keyboard shortcuts" testID="keyboard-shortcuts" />
       }
     >
       <View class="flex-col p-3 gap-3" style={{ width: 298 }}>

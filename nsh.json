@@ -3,26 +3,95 @@
   "id": "com.anuradhawick.meshviewer",
   "version": "0.1.4",
   "build": 1,
-  "nsh": ">=0.10",
+  "nsh": ">=0.12",
   "icon": "assets/icon.png",
   "fileTypes": [
-    { "name": "STEP", "extensions": ["step", "stp"], "mimeTypes": ["model/step"] },
-    { "name": "3MF", "extensions": ["3mf"], "mimeTypes": ["model/3mf"] },
-    { "name": "STL", "extensions": ["stl"], "mimeTypes": ["model/stl"] },
-    { "name": "OBJ", "extensions": ["obj"], "mimeTypes": ["model/obj"] },
-    { "name": "PLY", "extensions": ["ply"], "mimeTypes": ["model/ply"] },
-    { "name": "glTF", "extensions": ["glb", "gltf"], "mimeTypes": ["model/gltf-binary", "model/gltf+json"] },
-    { "name": "OFF", "extensions": ["off"], "mimeTypes": ["model/off"] }
+    {
+      "name": "STEP",
+      "extensions": [
+        "step",
+        "stp"
+      ],
+      "mimeTypes": [
+        "model/step"
+      ]
+    },
+    {
+      "name": "3MF",
+      "extensions": [
+        "3mf"
+      ],
+      "mimeTypes": [
+        "model/3mf"
+      ]
+    },
+    {
+      "name": "STL",
+      "extensions": [
+        "stl"
+      ],
+      "mimeTypes": [
+        "model/stl"
+      ]
+    },
+    {
+      "name": "OBJ",
+      "extensions": [
+        "obj"
+      ],
+      "mimeTypes": [
+        "model/obj"
+      ]
+    },
+    {
+      "name": "PLY",
+      "extensions": [
+        "ply"
+      ],
+      "mimeTypes": [
+        "model/ply"
+      ]
+    },
+    {
+      "name": "glTF",
+      "extensions": [
+        "glb",
+        "gltf"
+      ],
+      "mimeTypes": [
+        "model/gltf-binary",
+        "model/gltf+json"
+      ]
+    },
+    {
+      "name": "OFF",
+      "extensions": [
+        "off"
+      ],
+      "mimeTypes": [
+        "model/off"
+      ]
+    }
   ],
   "theme": "./theme.json",
   "window": {
     "title": "Mesh Viewer",
-    "defaultSize": { "width": 1100, "height": 720 },
-    "minSize": { "width": 560, "height": 420 }
+    "defaultSize": {
+      "width": 1100,
+      "height": 720
+    },
+    "minSize": {
+      "width": 560,
+      "height": 420
+    }
   },
   "dependencies": {
     "mesh-native": {
       "path": "ext/mesh-native"
+    },
+    "nsh-ui": {
+      "github": "native-shell/nsh-ui",
+      "version": "^0.3.0"
     }
   }
 }

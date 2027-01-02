@@ -34,42 +34,10 @@ export const palette = computed<Palette>(() => ({
 }));
 
 // ---------------------------------------------------------------- shared looks
-
-/**
- * The switch look, as the framework's element gallery styles it: a padded
- * track whose height comes from the thumb, a round thumb that springs to the
- * trailing edge while checked and settles at once with reduced motion. The
- * track's padding is what keeps the thumb inside it, and the thumb's
- * `checked:translate-x-5` is what makes it move — a Switch has no look of its
- * own, so both have to be asked for.
- *
- * Proportions: track w-11 (44) with p-0.5 (2) leaves 40 inside; the thumb
- * size-5 (20) travels 44 - 2·2 - 20 = 20 = translate-x-5.
- */
-export function switchLook(): { trackClass: string; thumbClass: string } {
-  return {
-    trackClass:
-      "w-11 rounded-full bg-muted p-0.5 transition-colors checked:bg-primary disabled:bg-muted",
-    thumbClass:
-      "size-5 rounded-full bg-background shadow-sm transition-transform checked:translate-x-5",
-  };
-}
-
-/** A small mutually exclusive choice (Segmented chips): filled while selected. */
-export function chipLook(on: boolean): string {
-  const base = "flex-1 min-w-0 justify-center rounded-(--radius) px-0.5 py-1";
-  return on ? `${base} bg-primary` : `${base} hover:bg-foreground/10`;
-}
-
-/** A labelled row whose trailing edge holds a control: hover fills, presses dim. */
-export function rowLook(): string {
-  return "flex-row items-center justify-between py-0.5";
-}
-
-/** A square icon button: the icon tinted with the theme's foreground, hover fills. */
-export function iconBtnLook(): string {
-  return "rounded-(--radius) p-1.5 hover:bg-foreground/10";
-}
+// The migrated controls (icon buttons, segmented chips, switch rows, the recents
+// menu) take their looks from nsh-ui's tokens now; what remains here is for the
+// parts still drawn by hand: the tab strip, tooltips, the colour picker, the
+// context menu and the drop-zone feedback.
 
 /** A tab in the strip: shaded while selected, a quieter shade on hover otherwise. */
 export function tabLook(selected: boolean): string {
@@ -130,13 +98,6 @@ export function tabDropLook(active: boolean): { frame: string; glow: BoxShadowLa
         color: `color-mix(in srgb, ${token("primary")} ${active ? 28 : 12}%, transparent)`,
       },
     ],
-  };
-}
-
-export function recentMenuLook(): { popup: string; row: string } {
-  return {
-    popup: "rounded-(--radius) bg-popover border border-border shadow-lg p-1",
-    row: "flex-col items-stretch gap-0.5 rounded-(--radius-control) px-3 py-2 hover:bg-foreground/10 focus:bg-foreground/10",
   };
 }
 

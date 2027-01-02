@@ -1,31 +1,28 @@
-// A square icon button: the icon tinted with the theme's foreground; its label
-// is the tooltip and the screen-reader name.
+// A square icon button: the library's ghost Button, the app's own icon, its
+// label as the tooltip and the screen-reader name.
 
-import { Image, type ImageAsset, Text, View } from "nsh";
-import { Tooltip } from "nsh/base";
-import { iconBtnLook, palette, tooltipLook } from "../palette";
+import { Image, type ImageAsset } from "nsh";
+import { Button, Tooltip } from "nsh-ui";
+import { palette } from "../palette";
 
 export function IconButton(props: {
   label: string;
   icon: ImageAsset;
-  onPress: () => void;
+  /** Omit inside an overlay's `trigger` slot: the overlay owns the trigger press. */
+  onPress?: () => void;
   testID?: string;
 }) {
-  const tip = tooltipLook();
   return (
-    <View
-      role="button"
-      onPress={props.onPress}
-      class={iconBtnLook()}
-      testID={props.testID}
-      tooltip={
-        <Tooltip class={tip.bubble}>
-          <Text class={tip.label}>{props.label}</Text>
-        </Tooltip>
-      }
+    <Button
+      variant="ghost"
+      size="sm"
+      iconOnly
       accessibilityLabel={props.label}
+      testID={props.testID}
+      onPress={props.onPress}
+      tooltip={<Tooltip>{props.label}</Tooltip>}
     >
       <Image src={props.icon} style={{ width: 18, height: 18, tintColor: palette().text }} />
-    </View>
+    </Button>
   );
 }
