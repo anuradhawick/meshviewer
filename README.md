@@ -96,8 +96,22 @@ not been notarized by Apple, so macOS may block it on first launch.
 
 ### Linux x86_64
 
-Use the Debian package for desktop integration or run the AppImage directly.
-Both require GTK 4.14 or newer, available on Ubuntu 24.04 and newer.
+The Flatpak uses the GNOME runtime. The Debian package and AppImage require
+GTK 4.14 or newer on the host, available on Ubuntu 24.04 and newer.
+
+**Flatpak**
+
+Download `MeshViewer.flatpak` from [GitHub Releases](https://github.com/anuradhawick/meshviewer/releases)
+and run these commands from the download directory.
+
+```sh
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user ./MeshViewer.flatpak
+flatpak run com.anuradhawick.meshviewer
+```
+
+Flatpak may ask to install the GNOME runtime from Flathub. To update Mesh Viewer,
+download the latest bundle and repeat the install command.
 
 **Debian / Ubuntu**
 

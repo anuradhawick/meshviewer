@@ -124,7 +124,7 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config clang libgtk-4-dev
+          sudo apt-get install -y build-essential pkg-config clang libgtk-4-dev flatpak flatpak-builder appstream appstream-compose desktop-file-utils
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: native-shell/setup-nsh@v1
@@ -143,13 +143,31 @@ jobs:
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
+          # The publish commands read the release version from nsh.json.
+          jq --arg version "$RELEASE_VERSION" '.version = $version' nsh.json > nsh.json.tmp
+          mv nsh.json.tmp nsh.json
           nsh check
-          nsh package --target linux --format deb --app-version "$RELEASE_VERSION" --out dist
-          nsh package --target linux --format appimage --app-version "$RELEASE_VERSION" --out dist
+          nsh publish doctor linux
+          nsh package --target linux --format deb --out dist
+          nsh package --target linux --format appimage --out dist
           test "$(find dist -maxdepth 1 -name '*.deb' | wc -l)" -eq 1
           test "$(find dist -maxdepth 1 -name '*.AppImage' | wc -l)" -eq 1
+
+      - name: Package Flatpak and prepare Flathub manifest
+        run: |
+          set -euo pipefail
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          nsh package --target linux --format flatpak --out dist
+          flatpak install --user --noninteractive ./dist/MeshViewer.flatpak
+          nsh publish linux dist/MeshViewer.tar.gz --out dist/flathub
           cd dist
-          sha256sum ./*.deb ./*.AppImage > SHA256SUMS
+          sha256sum ./*.deb ./*.AppImage ./MeshViewer.flatpak ./MeshViewer.tar.gz > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flathub-manifest-${{ needs.validate.outputs.tag }}
+          path: dist/flathub/*.yml
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
@@ -157,6 +175,8 @@ jobs:
           path: |
             dist/*.deb
             dist/*.AppImage
+            dist/MeshViewer.flatpak
+            dist/MeshViewer.tar.gz
             dist/SHA256SUMS
           if-no-files-found: error
 
@@ -194,7 +214,7 @@ jobs:
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_TAG" dist/*.deb dist/*.AppImage dist/*-windows-x64.zip dist/*-macos-arm64.zip dist/SHA256SUMS \
+          gh release create "$RELEASE_TAG" dist/*.deb dist/*.AppImage dist/MeshViewer.flatpak dist/MeshViewer.tar.gz dist/*-windows-x64.zip dist/*-macos-arm64.zip dist/SHA256SUMS \
             --target "$GITHUB_SHA" --title "Mesh Viewer $RELEASE_TAG" --generate-notes --draft
           if [[ "$RELEASE_TAG" == *-* ]]; then
             gh release edit "$RELEASE_TAG" --draft=false --prerelease

@@ -5,6 +5,33 @@
   "build": 1,
   "nsh": ">=0.12",
   "icon": "assets/icon.png",
+  "store": {
+    "locales": {
+      "en-US": {
+        "subtitle": "View and inspect 3D meshes",
+        "description": "Drop a model into Mesh Viewer to rotate it, zoom in and inspect its surface. Overlay the wireframe to see how triangles follow the shape.\n\nOpen models in separate tabs or load several parts together. Hide individual parts, change their colours and check each part’s dimensions, vertex count and triangle count.\n\nSupported formats include OBJ, STL, 3MF, PLY, glTF, GLB, OFF and STEP.",
+        "keywords": "mesh,wireframe,STL,OBJ,STEP",
+        "marketingUrl": "https://anuradhawick.com/meshviewer/"
+      }
+    },
+    "linux": {
+      "license": "GPL-3.0-only",
+      "developer": "Anuradha Wickramarachchi",
+      "categories": ["Graphics", "Viewer", "3DGraphics"],
+      "screenshots": [
+        "https://anuradhawick.com/meshviewer/screenshots/trefoil.png",
+        "https://anuradhawick.com/meshviewer/screenshots/gears.png",
+        "https://anuradhawick.com/meshviewer/screenshots/spiral-vase.png"
+      ],
+      "archiveUrl": "https://github.com/anuradhawick/meshviewer/releases/download/v{version}/MeshViewer.tar.gz"
+    }
+  },
+  "linux": {
+    "flatpak": {
+      "runtimeVersion": "51",
+      "finishArgs": ["--share=ipc", "--socket=wayland", "--socket=fallback-x11", "--device=dri"]
+    }
+  },
   "fileTypes": [
     {
       "name": "STEP",

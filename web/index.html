@@ -343,6 +343,12 @@
         min-width: 0;
         overflow-wrap: anywhere;
       }
+      .install .flatpak {
+        grid-column: 1 / -1;
+      }
+      .install .flatpak pre {
+        max-width: none;
+      }
       .install .card p + p {
         margin-top: 12px;
       }
@@ -674,6 +680,17 @@
                 macOS may block it on first launch.
               </p>
             </article>
+            <article class="card flatpak">
+              <h3><span class="dot"></span>Linux x64 · Flatpak</h3>
+              <p>
+                Download <code>MeshViewer.flatpak</code> from GitHub Releases and run these commands
+                in your downloads folder. Flatpak uses Flathub for the GNOME runtime.
+              </p>
+              <pre class="code"><span class="prompt">$ </span><span class="cmd">flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo</span>
+<span class="prompt">$ </span><span class="cmd">flatpak install --user ./MeshViewer.flatpak</span>
+<span class="prompt">$ </span><span class="cmd">flatpak run com.anuradhawick.meshviewer</span></pre>
+              <p class="note">To update Mesh Viewer, download the new bundle and repeat the install command.</p>
+            </article>
             <article class="card">
               <h3><span class="dot"></span>Linux x64 · Debian / Ubuntu</h3>
               <p>
@@ -694,7 +711,7 @@
             </article>
           </div>
           <p class="note">
-            Both Linux packages require GTK 4.14 or newer. For the AppImage on Ubuntu 24.04 or newer,
+            The Debian package and AppImage require GTK 4.14 or newer. For the AppImage on Ubuntu 24.04 or newer,
             install <code>libgtk-4-1</code> and <code>libwebkitgtk-6.0-4</code> if needed.
           </p>
         </div>
